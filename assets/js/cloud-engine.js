@@ -99,87 +99,14 @@ window.CloudEngine = (() => {
         }
     }
 
-    // -------------------------------------------------------------------------
-    // Local AES-256-GCM Encrypted Database (instant offline/demo/Netlify zero-setup)
-    // -------------------------------------------------------------------------
+    // Legacy local database intentionally kept empty; the application now requires Supabase.
     function createEmptyLocalDb() {
-        const ts = nowIso();
         return {
-            seq: 100,
-            usuarios: [
-                {
-                    id: 1, nombre: 'Administrador', apodo: 'Administrador', username: 'admin',
-                    email: 'admin@boutique.local', google_foto: '', rol: 'ADMIN',
-                    password_sha: '', // checked with default 'admin123' if empty
-                    permisos_modulos: { ...FULL_ADMIN_PERMS }, activo: true,
-                    licencia_activa: false, licencia_activada_en: null, licencia_clave_usada: '',
-                    tutorial_admin_visto: false, tutorial_empleado_visto: false,
-                    en_linea: false, tienda_actual_id: null, ultimo_latido: ts, creado_en: ts
-                },
-                {
-                    id: 2, nombre: 'Vendedor Demo', apodo: 'Vendedor', username: 'vendedor',
-                    email: 'vendedor@boutique.local', google_foto: '', rol: 'VENDEDOR',
-                    password_sha: '', // checked with default 'vendedor123' if empty
-                    permisos_modulos: { ...DEFAULT_EMP_PERMS }, activo: true,
-                    licencia_activa: false, licencia_activada_en: null, licencia_clave_usada: '',
-                    tutorial_admin_visto: false, tutorial_empleado_visto: false,
-                    en_linea: false, tienda_actual_id: null, ultimo_latido: ts, creado_en: ts
-                }
-            ],
-            tiendas: [
-                {
-                    id: 1, nombre: 'BOUTIQUE PRINCIPAL', ruc: '', direccion: '', telefono: '',
-                    camara_token: genCode('CAM', 10), codigo_acceso: 'ROP-8429K1',
-                    requiere_aprobacion: false, creado_por: 1, activo: true, suspendida: false,
-                    e2ee_salt: '', e2ee_check: '', creado_en: ts
-                }
-            ],
-            tienda_miembros: [
-                { id: 1, tienda_id: 1, usuario_id: 2, estado: 'APROBADO', creado_en: ts }
-            ],
-            configuracion_sistema: [
-                {
-                    id: 1, nombre_bodega: 'BOUTIQUE PRINCIPAL', ruc: '', direccion: '', telefono: '',
-                    lema: 'MODA, TALLAS Y CONTROL DE VENTAS', moneda: 'PEN', simbolo_moneda: 'S/',
-                    modo_tema: 'dark', color_primario: '#f43f5e', color_secundario: '#a855f7',
-                    color_fondo: '#09090b', color_panel: '#141418', color_texto: '#f1f5f9',
-                    grid_visible: true, patron_fondo: 'cuadricula', densidad_ui: 'normal',
-                    modulos_visibles: null,
-                    notif_config: { silenciar_todo: false, segundo_plano: true, sonido: true, ventas: true, stock_bajo: true, vencimientos: true, caja: true, fiados: true },
-                    ia_config: { nombre_ia: 'Asistente de Moda' },
-                    logo_url: '', yape_qr_url: '', alerta_vencimiento_dias: 30, alerta_stock_minimo: 3, actualizado_en: ts
-                }
-            ],
-            categorias: [
-                { id: 1, tienda_id: 1, nombre: 'Polos y Camisetas', descripcion: 'Polos oversize y básicos', color_hex: '#f43f5e', icono: 'package', activo: true },
-                { id: 2, tienda_id: 1, nombre: 'Pantalones y Jeans', descripcion: 'Jeans baggy, slim y cargo', color_hex: '#38bdf8', icono: 'package', activo: true },
-                { id: 3, tienda_id: 1, nombre: 'Poleras y Casacas', descripcion: 'Hoodies y bomber', color_hex: '#a855f7', icono: 'package', activo: true },
-                { id: 4, tienda_id: 1, nombre: 'Vestidos y Faldas', descripcion: 'Vestidos y conjuntos', color_hex: '#ec4899', icono: 'sparkles', activo: true },
-                { id: 5, tienda_id: 1, nombre: 'Calzado', descripcion: 'Zapatillas urbanas', color_hex: '#f59e0b', icono: 'package', activo: true },
-                { id: 6, tienda_id: 1, nombre: 'Accesorios', descripcion: 'Gorras y bolsos', color_hex: '#10b981', icono: 'shield', activo: true }
-            ],
-            productos: [
-                { id: 1, tienda_id: 1, codigo_barras: '10001', qr_code: '10001', nombre: 'Polo Oversize Heavy', descripcion: 'Algodón 100%', categoria_id: 1, talla: 'M', color: 'Negro', marca: 'Urban', unidad_medida: 'PRENDA', precio_compra: 24, precio_venta: 49, stock_actual: 15, stock_minimo: 4, foto_url: '', requiere_lote: true, activo: true, actualizado_en: ts },
-                { id: 2, tienda_id: 1, codigo_barras: '10002', qr_code: '10002', nombre: 'Jean Baggy Vintage', descripcion: 'Denim rígido', categoria_id: 2, talla: '32', color: 'Azul', marca: 'DenimCo', unidad_medida: 'PRENDA', precio_compra: 52, precio_venta: 95, stock_actual: 10, stock_minimo: 3, foto_url: '', requiere_lote: true, activo: true, actualizado_en: ts },
-                { id: 3, tienda_id: 1, codigo_barras: '10003', qr_code: '10003', nombre: 'Casaca Bomber Urbana', descripcion: 'Forro ligero', categoria_id: 3, talla: 'L', color: 'Verde', marca: 'StreetLab', unidad_medida: 'PRENDA', precio_compra: 68, precio_venta: 129, stock_actual: 6, stock_minimo: 2, foto_url: '', requiere_lote: true, activo: true, actualizado_en: ts }
-            ],
-            lotes: [
-                { id: 1, tienda_id: 1, producto_id: 1, codigo_lote: 'COL-01', fecha_fabricacion: ts.slice(0, 10), fecha_vencimiento: null, cantidad_inicial: 15, cantidad_actual: 15, costo_unitario: 24, proveedor: 'Colección Actual', estado: 'ACTIVO', creado_en: ts },
-                { id: 2, tienda_id: 1, producto_id: 2, codigo_lote: 'COL-02', fecha_fabricacion: ts.slice(0, 10), fecha_vencimiento: null, cantidad_inicial: 10, cantidad_actual: 10, costo_unitario: 52, proveedor: 'Colección Actual', estado: 'ACTIVO', creado_en: ts },
-                { id: 3, tienda_id: 1, producto_id: 3, codigo_lote: 'COL-03', fecha_fabricacion: ts.slice(0, 10), fecha_vencimiento: null, cantidad_inicial: 6, cantidad_actual: 6, costo_unitario: 68, proveedor: 'Colección Actual', estado: 'ACTIVO', creado_en: ts }
-            ],
-            clientes_credito: [],
-            caja_sesiones: [],
-            caja_movimientos_extra: [],
-            ventas: [],
-            abonos_credito: [],
-            kardex_movimientos: [],
-            pos_camara_cola: [],
-            notificaciones_sistema: [],
-            auditoria_sistema: [],
-            usuario_historial_cambios: [],
-            tutorial_vistos_email: [],
-            licencias_temporales: [],
+            seq: 0, usuarios: [], tiendas: [], tienda_miembros: [], configuracion_sistema: [],
+            categorias: [], productos: [], lotes: [], clientes_credito: [], caja_sesiones: [],
+            caja_movimientos_extra: [], ventas: [], abonos_credito: [], kardex_movimientos: [],
+            pos_camara_cola: [], notificaciones_sistema: [], auditoria_sistema: [],
+            usuario_historial_cambios: [], tutorial_vistos_email: [], licencias_temporales: [],
             proveedor_pin_sha: ''
         };
     }
@@ -244,7 +171,7 @@ window.CloudEngine = (() => {
     async function signInWithGoogle(portal = 'empleado') {
         const sb = getSb();
         if (!sb) {
-            throw new Error('Primero conecta tu proyecto de Supabase (botón "Conectar Nube") para activar Google Auth en la nube, o entra con usuario/contraseña en modo local cifrado.');
+            throw new Error('La conexión fija de Supabase no está disponible. Comprueba Internet y recarga la página.');
         }
         localStorage.setItem('ropa_oauth_portal', portal === 'admin' ? 'admin' : 'empleado');
         const targetPage = portal === 'admin' ? 'tiendas_admin.html' : 'tiendas_empleado.html';
@@ -276,17 +203,26 @@ window.CloudEngine = (() => {
                 username: uname,
                 email: email || null,
                 google_foto: au.user_metadata?.avatar_url || au.user_metadata?.picture || '',
-                rol: portal === 'admin' ? 'ADMIN' : 'VENDEDOR',
-                permisos_modulos: portal === 'admin' ? FULL_ADMIN_PERMS : DEFAULT_EMP_PERMS,
+                rol: 'VENDEDOR',
+                permisos_modulos: { ...DEFAULT_EMP_PERMS },
                 en_linea: true,
                 ultimo_latido: new Date().toISOString()
             };
             await sb.from('profiles').upsert(insertRow);
             prof = insertRow;
-        } else if (portal === 'admin' && prof.rol !== 'ADMIN') {
-            await sb.from('profiles').update({ rol: 'ADMIN', permisos_modulos: FULL_ADMIN_PERMS }).eq('id', au.id);
-            prof.rol = 'ADMIN';
-            prof.permisos_modulos = FULL_ADMIN_PERMS;
+        }
+
+        if (prof.activo === false) throw new Error('Esta cuenta está desactivada. Contacta al administrador de la tienda.');
+
+        if (portal === 'admin' && prof.rol !== 'ADMIN') {
+            const claim = await sb.rpc('rpc_claim_initial_admin');
+            if (!claim.error && claim.data?.claimed) {
+                const refreshed = await sb.from('profiles').select('*').eq('id', au.id).maybeSingle();
+                prof = refreshed.data || prof;
+            }
+        }
+        if (portal === 'admin' && prof.rol !== 'ADMIN') {
+            throw new Error('Esta cuenta de Google no tiene permisos de administrador.');
         }
 
         const isAdminPortal = portal === 'admin';
@@ -316,45 +252,13 @@ window.CloudEngine = (() => {
 
     async function loginLocalPassword(username, password, portal = 'admin') {
         const sb = getSb();
-        if (sb) {
-            const email = username.includes('@') ? username : `${username}@boutique.local`;
-            const { error } = await sb.auth.signInWithPassword({ email, password });
-            if (error) throw new Error('Credenciales incorrectas en la nube. Usa Google para entrar con tu Gmail.');
-            const sess = await syncSupabaseSession(portal);
-            return { user: sess.user, redirect: portal === 'admin' ? 'tiendas_admin.html' : 'tiendas_empleado.html' };
-        }
+        if (!sb) throw new Error('No hay conexión con Supabase. Recarga la página e inténtalo nuevamente.');
+        const email = username.includes('@') ? username : `${username}@boutique.local`;
+        const { error } = await sb.auth.signInWithPassword({ email, password });
+        if (error) throw new Error('Credenciales incorrectas en Supabase. Usa Google para entrar con tu Gmail.');
+        const sess = await syncSupabaseSession(portal);
+        return { user: sess.user, redirect: portal === 'admin' ? 'tiendas_admin.html' : 'tiendas_empleado.html' };
 
-        const db = await loadLocalDb();
-        const low = String(username || '').trim().toLowerCase();
-        const u = db.usuarios.find(x => (x.username || '').toLowerCase() === low || (x.email || '').toLowerCase() === low);
-        if (!u) throw new Error('Usuario o contraseña incorrectos.');
-        if (!u.activo) throw new Error('Cuenta desactivada.');
-
-        const passHash = await window.CryptoVault.sha256Hex(password);
-        const defaultOk = (!u.password_sha && ((u.username === 'admin' && password === 'admin123') || (u.username === 'vendedor' && password === 'vendedor123')));
-        if (!defaultOk && u.password_sha !== passHash) {
-            throw new Error('Usuario o contraseña incorrectos.');
-        }
-        if (portal === 'admin' && u.rol !== 'ADMIN') {
-            throw new Error('Este acceso es exclusivo para administradores.');
-        }
-
-        u.en_linea = true;
-        u.ultimo_latido = nowIso();
-        await saveLocalDb();
-
-        const isAdm = portal === 'admin';
-        const userObj = {
-            id: u.id, nombre: u.nombre, apodo: u.apodo || u.nombre, username: u.username,
-            email: u.email || '', google_foto: u.google_foto || '',
-            rol: isAdm ? 'ADMIN' : 'VENDEDOR',
-            es_admin_principal: isAdm,
-            auth_provider: 'password',
-            licencia_activa: Boolean(u.licencia_activa),
-            permisos: isAdm ? { ...FULL_ADMIN_PERMS } : { ...DEFAULT_EMP_PERMS, ...(u.permisos_modulos || {}) }
-        };
-        setSession({ portal, user: userObj, tiendaId: null, showWelcome: true });
-        return { user: userObj, redirect: isAdm ? 'tiendas_admin.html' : 'tiendas_empleado.html' };
     }
 
     async function logout() {
@@ -368,10 +272,6 @@ window.CloudEngine = (() => {
                 }
                 await sb.auth.signOut();
             } catch (_) {}
-        } else if (sess?.user?.id) {
-            const db = await loadLocalDb();
-            const u = db.usuarios.find(x => String(x.id) === String(sess.user.id));
-            if (u) { u.en_linea = false; u.tienda_actual_id = null; await saveLocalDb(); }
         }
         setSession(null);
         return wasAdmin ? 'login_admin.html' : 'login_empleado.html';
@@ -384,7 +284,12 @@ window.CloudEngine = (() => {
         const loginPage = portalMode === 'admin' ? 'login_admin.html' : 'login_empleado.html';
         const storesPage = portalMode === 'admin' ? 'tiendas_admin.html' : 'tiendas_empleado.html';
 
-        if (isCloudMode()) await syncSupabaseSession(portalMode);
+        if (!isCloudMode()) {
+            setSession(null);
+            location.href = loginPage;
+            return null;
+        }
+        await syncSupabaseSession(portalMode);
         const sess = getSession();
         if (!sess?.user) { location.href = loginPage; return null; }
         const isAdm = sess.portal === 'admin' && sess.user.rol === 'ADMIN';
@@ -484,7 +389,7 @@ window.CloudEngine = (() => {
 
     // -------------------------------------------------------------------------
     // UNIFIED API ROUTER (Handles EVERY `api/*.php` endpoint!)
-    // Uses Supabase + AES-256-GCM when cloud configured, or Encrypted Local Vault
+    // Supabase + AES-256-GCM only. No local/demo fallback.
     // -------------------------------------------------------------------------
     async function request(rawUrl, method = 'GET', body = null) {
         const u = new URL(rawUrl, location.href);
@@ -493,10 +398,10 @@ window.CloudEngine = (() => {
         const m = String(method || 'GET').toUpperCase();
         const b = body || {};
 
-        if (isCloudMode()) {
-            return handleCloud(file, m, q, b);
+        if (!isCloudMode()) {
+            throw new Error('No se pudo conectar con Supabase. Comprueba Internet y vuelve a cargar la página.');
         }
-        return handleLocal(file, m, q, b);
+        return handleCloud(file, m, q, b);
     }
 
     // =========================================================================
@@ -1411,7 +1316,7 @@ window.CloudEngine = (() => {
             const verifyProvPin = async (pin) => {
                 const rawPin = String(pin || '').trim();
                 const h = await window.CryptoVault.sha256Hex(rawPin);
-                const ok = (!db.proveedor_pin_sha && rawPin === 'PROV-2026-MASTER') || (db.proveedor_pin_sha && db.proveedor_pin_sha === h);
+                const ok = Boolean(db.proveedor_pin_sha) && db.proveedor_pin_sha === h;
                 if (!ok) throw new Error('PIN de proveedor incorrecto.');
             };
             if (act === 'estado') {
@@ -1987,17 +1892,59 @@ window.CloudEngine = (() => {
         }
 
         if (file === 'usuarios.php') {
+            if (!uid) throw Object.assign(new Error('Inicia sesión para continuar.'), { status: 401 });
             if (method === 'GET') {
-                const rows = assertOk(await sb.from('profiles').select('*'));
+                let storeIds = tid ? [tid] : [];
+                if (!tid && isAdm) {
+                    const owned = assertOk(await sb.from('tiendas').select('id').eq('creado_por', uid).eq('activo', true));
+                    storeIds = owned.map(x => x.id);
+                }
+                let memberIds = [uid];
+                if (storeIds.length) {
+                    const members = assertOk(await sb.from('tienda_miembros').select('usuario_id').in('tienda_id', storeIds).eq('estado', 'APROBADO'));
+                    memberIds = [...new Set([...memberIds, ...members.map(m => m.usuario_id)])];
+                }
+                const rows = assertOk(await sb.from('profiles').select('*').in('id', memberIds));
                 return { usuarios: rows.map(u => ({ ...u, esta_en_linea: u.en_linea ? 1 : 0, es_admin_principal: u.id === uid })), main_admin_id: uid, modulos_catalogo: ALL_MODULES };
             }
+            if (method === 'POST' && act === 'agregar') {
+                if (!isAdm) throw new Error('Solo el administrador de la tienda puede agregar cuentas.');
+                const storeId = Number(b.tienda_id || tid);
+                if (!storeId) throw new Error('Selecciona una tienda.');
+                const email = String(b.email || '').trim().toLowerCase();
+                if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('Escribe un correo válido.');
+                return assertOk(await sb.rpc('rpc_admin_agregar_cuenta', { p_tienda_id: storeId, p_email: email }));
+            }
             if (method === 'PUT') {
-                assertOk(await sb.from('profiles').update({ nombre: b.nombre, permisos_modulos: b.permisos_modulos, activo: Boolean(b.activo) }).eq('id', b.id));
-                return { ok: true };
+                if (!uid) throw new Error('Inicia sesión para continuar.');
+                if (String(b.id) === String(uid)) {
+                    const name = String(b.nombre || '').trim();
+                    if (!name) throw new Error('Escribe un nombre válido.');
+                    assertOk(await sb.from('profiles').update({ nombre: name, apodo: name }).eq('id', uid));
+                    if (sess?.user) { sess.user.nombre = name; sess.user.apodo = name; setSession(sess); }
+                    return { ok: true };
+                }
+                if (!isAdm || !tid) throw new Error('Solo el administrador puede editar cuentas de su tienda.');
+                return assertOk(await sb.rpc('rpc_admin_actualizar_cuenta', {
+                    p_tienda_id: tid,
+                    p_usuario_id: b.id,
+                    p_nombre: String(b.nombre || '').trim(),
+                    p_permisos: b.permisos_modulos || {},
+                    p_activo: Boolean(b.activo)
+                }));
             }
             if (method === 'DELETE') {
-                assertOk(await sb.from('tienda_miembros').delete().eq('usuario_id', q.id || b.id));
-                return { deleted: true, message: 'Vendedor removido de tus tiendas.' };
+                if (!isAdm) throw new Error('Solo el administrador puede quitar cuentas.');
+                const targetId = String(q.id || b.id || '');
+                if (!targetId || targetId === String(uid)) throw new Error('No puedes quitar tu propia cuenta.');
+                if (tid) {
+                    assertOk(await sb.from('tienda_miembros').delete().eq('tienda_id', tid).eq('usuario_id', targetId));
+                } else {
+                    const owned = assertOk(await sb.from('tiendas').select('id').eq('creado_por', uid));
+                    const storeIds = owned.map(x => x.id);
+                    if (storeIds.length) assertOk(await sb.from('tienda_miembros').delete().eq('usuario_id', targetId).in('tienda_id', storeIds));
+                }
+                return { deleted: true, message: 'Cuenta retirada de la tienda.' };
             }
         }
 
@@ -2081,16 +2028,11 @@ window.CloudEngine = (() => {
         bootPortal,
         request,
         reencryptStoreData: async (storeId, newPassphrase) => {
+            const sb = getSb();
+            if (!sb) throw new Error('Supabase no está disponible.');
             const res = await window.CryptoVault.setStorePassphrase(storeId, newPassphrase);
-            if (!isCloudMode()) {
-                const db = await loadLocalDb();
-                const t = db.tiendas.find(x => Number(x.id) === Number(storeId));
-                if (t) { t.e2ee_salt = res.saltB64; t.e2ee_check = res.checkToken; }
-                await saveLocalDb();
-            } else {
-                const sb = getSb();
-                await sb.from('tiendas').update({ e2ee_salt: res.saltB64, e2ee_check: res.checkToken }).eq('id', storeId);
-            }
+            const { error } = await sb.from('tiendas').update({ e2ee_salt: res.saltB64, e2ee_check: res.checkToken }).eq('id', storeId);
+            if (error) throw new Error(error.message);
             return res;
         }
     };
