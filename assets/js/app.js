@@ -17,67 +17,9 @@ window.initRopaApp = () => {
         posCamTimer: null
     };
 
-    const PRESETS = {
-        obsidian: {
-            label: 'Noir Rose',
-            desc: 'Boutique oscuro elegante',
-            modo_tema: 'dark',
-            color_primario: '#f43f5e',
-            color_secundario: '#a855f7',
-            color_fondo: '#09090b',
-            color_panel: '#141418',
-            color_texto: '#fafafa'
-        },
-        velvet: {
-            label: 'Velvet Violet',
-            desc: 'Moda nocturna',
-            modo_tema: 'dark',
-            color_primario: '#a855f7',
-            color_secundario: '#ec4899',
-            color_fondo: '#0d0914',
-            color_panel: '#171124',
-            color_texto: '#f5f3ff'
-        },
-        goldnoir: {
-            label: 'Luxury Gold',
-            desc: 'Negro y dorado',
-            modo_tema: 'dark',
-            color_primario: '#f59e0b',
-            color_secundario: '#10b981',
-            color_fondo: '#0c0a09',
-            color_panel: '#181513',
-            color_texto: '#fafaf9'
-        },
-        emerald: {
-            label: 'Studio Emerald',
-            desc: 'Carbón y esmeralda',
-            modo_tema: 'dark',
-            color_primario: '#10b981',
-            color_secundario: '#38bdf8',
-            color_fondo: '#0b0f12',
-            color_panel: '#14191f',
-            color_texto: '#f1f5f9'
-        },
-        cleanlight: {
-            label: 'Editorial Light',
-            desc: 'Claro minimalista',
-            modo_tema: 'light',
-            color_primario: '#e11d48',
-            color_secundario: '#7c3aed',
-            color_fondo: '#f8fafc',
-            color_panel: '#ffffff',
-            color_texto: '#0f172a'
-        },
-        warmpaper: {
-            label: 'Cream Atelier',
-            desc: 'Claro cálido crema',
-            modo_tema: 'light',
-            color_primario: '#b45309',
-            color_secundario: '#0f766e',
-            color_fondo: '#faf7f2',
-            color_panel: '#ffffff',
-            color_texto: '#1c1917'
-        }
+    const THEME_MODES = {
+        dark: { modo_tema: 'dark', color_fondo: '#09090b', color_texto: '#fafafa' },
+        light: { modo_tema: 'light', color_fondo: '#f8fafc', color_texto: '#0f172a' }
     };
 
     const CLOTHING_SIZES = ['Única', 'XS', 'S', 'M', 'L', 'XL', 'XXL', '26', '28', '30', '32', '34', '36', '38', '40', '42', '44'];
@@ -94,17 +36,6 @@ window.initRopaApp = () => {
         { code: 'GBP', symbol: '£',    label: '£ — Libras Esterlinas (GBP)' }
     ];
     const currencySymbolOf = (code) => (CURRENCIES.find(x => x.code === code) || CURRENCIES[0]).symbol;
-
-    const BG_PATTERNS = [
-        { id: 'cuadricula', label: 'Cuadricula', desc: 'Lineas en rejilla' },
-        { id: 'puntos', label: 'Puntos', desc: 'Matriz de puntos' },
-        { id: 'lineas_diagonales', label: 'Lineas Diagonales', desc: 'Trazos inclinados' },
-        { id: 'circuito', label: 'Circuito Tech', desc: 'Lineas geometricas' },
-        { id: 'ondas', label: 'Ondas Suaves', desc: 'Curvas continuas' },
-        { id: 'hexagonos', label: 'Hexagonos', desc: 'Panel hexagonal' },
-        { id: 'triangulos', label: 'Geometrico', desc: 'Formas triangulares' },
-        { id: 'ninguno', label: 'Limpio', desc: 'Fondo solido liso' }
-    ];
 
     const MODULE_META = {
         modulos: ['Menú', ''],
@@ -208,11 +139,18 @@ window.initRopaApp = () => {
 
         const styleEl = document.getElementById('dynamicThemeStyle');
         if (styleEl) {
+            const buttonColor = state.ui.color_primario || '#f43f5e';
+            const hex = buttonColor.replace('#', '');
+            const rgb = hex.length === 6 ? [0, 2, 4].map(i => parseInt(hex.slice(i, i + 2), 16) / 255) : [0.95, 0.25, 0.37];
+            const linear = rgb.map(v => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+            const luminance = 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
+            const buttonText = luminance > 0.48 ? '#111827' : '#ffffff';
             styleEl.textContent = `:root {
-                --ui-primary: ${state.ui.color_primario || '#38bdf8'};
-                --ui-secondary: ${state.ui.color_secundario || '#10b981'};
-                --ui-bg: ${state.ui.color_fondo || '#090d16'};
-                --ui-panel: ${state.ui.color_panel || '#111827'};
+                --ui-primary: ${buttonColor};
+                --ui-secondary: ${buttonColor};
+                --ui-button-text: ${buttonText};
+                --ui-bg: ${state.ui.color_fondo || '#09090b'};
+                --ui-panel: ${state.ui.color_panel || '#141418'};
                 --ui-text: ${state.ui.color_texto || '#f1f5f9'};
             }`;
         }
@@ -327,7 +265,7 @@ window.initRopaApp = () => {
                     <div class="toolbar">
                         <div>
                             <h3 style="display:flex;align-items:center;gap:8px;">${ico('modulos', 17)} ACCESO RAPIDO A TUS MODULOS</h3>
-                            <small style="color:var(--ui-muted);">Local activo: <strong>${esc(state.ui.nombre_bodega || boot.tienda?.nombre || '')}</strong> &bull; Toca cualquier modulo para entrar directo.</small>
+                            
                         </div>
                         <div class="toolbar-group">
                             <a href="tiendas_admin.html" class="ui-btn ghost sm">${ico('store', 14)} Cambiar Local</a>
@@ -349,7 +287,7 @@ window.initRopaApp = () => {
                     <div class="toolbar">
                         <div>
                             <h3 style="display:flex;align-items:center;gap:8px;">${ico('sliders', 16)} MARCAR APARTADOS VISIBLES EN MENU</h3>
-                            <small style="color:var(--ui-muted);">Activa solo las tareas que te interesan para mantener el panel limpio y rapido.</small>
+                            
                         </div>
                         <div class="toolbar-group">
                             <button type="button" class="ui-btn xs" id="btnModsAll">Marcar Todos</button>
@@ -2968,68 +2906,31 @@ window.initRopaApp = () => {
         let logoBase64 = '';
         let yapeQrBase64 = '';
         let removeYapeQr = false;
-        let selectedPattern = c.patron_fondo || (c.grid_visible === false ? 'ninguno' : 'cuadricula');
 
         container.innerHTML = `
             <div class="tabs-bar" style="flex-wrap:wrap;">
-                <button type="button" class="tab-btn active" data-opt-tab="basico">${ico('personalizacion', 15)} Opciones y UI <span class="opt-info-btn inline" data-info-key="opt_basico" role="button" tabindex="0">${ico('info', 11)}</span></button>
-                <button type="button" class="tab-btn" data-opt-tab="solicitudes">${ico('usuarios', 15)} Solicitudes <span class="opt-info-btn inline" data-info-key="opt_solicitudes" role="button" tabindex="0">${ico('info', 11)}</span></button>
-                <button type="button" class="tab-btn" data-opt-tab="notificaciones">${ico('alert', 15)} Notificaciones <span class="opt-info-btn inline" data-info-key="opt_notificaciones" role="button" tabindex="0">${ico('info', 11)}</span></button>
-                <button type="button" class="tab-btn" data-opt-tab="integraciones">${ico('sliders', 15)} Asistente IA <span class="opt-info-btn inline" data-info-key="opt_ia" role="button" tabindex="0">${ico('info', 11)}</span></button>
-                <button type="button" class="tab-btn" data-opt-tab="historial">${ico('trash', 15)} Historial y Limpieza <span class="opt-info-btn inline" data-info-key="opt_historial" role="button" tabindex="0">${ico('info', 11)}</span></button>
-                <button type="button" class="tab-btn" data-opt-tab="seguridad">${ico('shield', 15)} Seguridad E2EE <span class="opt-info-btn inline" data-info-key="opt_seguridad" role="button" tabindex="0">${ico('info', 11)}</span></button>
-                <button type="button" class="tab-btn" data-opt-tab="avanzado">${ico('sliders', 15)} Avanzado <span class="opt-info-btn inline" data-info-key="opt_avanzado" role="button" tabindex="0">${ico('info', 11)}</span></button>
+                <button type="button" class="tab-btn active" data-opt-tab="basico">${ico('personalizacion', 15)} Opciones y UI</button>
+                <button type="button" class="tab-btn" data-opt-tab="solicitudes">${ico('usuarios', 15)} Solicitudes</button>
+                <button type="button" class="tab-btn" data-opt-tab="notificaciones">${ico('alert', 15)} Notificaciones</button>
+                <button type="button" class="tab-btn" data-opt-tab="integraciones">${ico('sliders', 15)} Asistente IA</button>
+                <button type="button" class="tab-btn" data-opt-tab="historial">${ico('trash', 15)} Historial y Limpieza</button>
+                <button type="button" class="tab-btn" data-opt-tab="seguridad">${ico('shield', 15)} Seguridad E2EE</button>
+                <button type="button" class="tab-btn" data-opt-tab="avanzado">${ico('sliders', 15)} Avanzado</button>
             </div>
 
             <form id="formPersonalizacion">
                 <div id="optTabBasico" style="display:flex;flex-direction:column;gap:16px;">
                     <div class="ui-card">
-                        <div class="card-head">
-                            <h3>${ico('personalizacion', 16)} TEMAS DE COLORES DE FONDO</h3>
-                            <div class="toolbar-group">
-                                <button type="button" class="ui-btn xs ${c.modo_tema !== 'light' ? 'primary' : 'ghost'}" id="btnQuickDark">${ico('moon', 13)} Oscuro</button>
-                                <button type="button" class="ui-btn xs ${c.modo_tema === 'light' ? 'primary' : 'ghost'}" id="btnQuickLight">${ico('sun', 13)} Claro</button>
-                            </div>
-                        </div>
-                        <div class="preset-grid">
-                            ${Object.entries(PRESETS).map(([key, p]) => `
-                                <button type="button" class="preset-card" data-p="${key}">
-                                    <div class="preset-swatch" style="background:linear-gradient(135deg, ${p.color_fondo} 50%, ${p.color_panel} 50%);">
-                                        <span class="preset-dot" style="background:${p.color_primario};"></span>
-                                        <span class="preset-dot" style="background:${p.color_secundario};"></span>
-                                    </div>
-                                    <div>
-                                        <strong style="font-size:13px;display:block;">${p.label}</strong>
-                                        <small class="mono" style="font-size:10.5px;color:var(--ui-muted);">${p.desc}</small>
-                                    </div>
-                                </button>
-                            `).join('')}
-                        </div>
-
-                        <div class="form-grid" style="margin-top:8px;">
+                        <div class="card-head"><h3>${ico('personalizacion', 16)} COLORES PRINCIPALES</h3></div>
+                        <div class="form-grid">
                             <div class="form-group">
-                                <label>Color Principal</label>
-                                <input type="color" id="uiC1" class="ui-input" value="${esc(c.color_primario || '#38bdf8')}" style="height:46px;padding:4px;">
+                                <label>Color de todos los botones</label>
+                                <input type="color" id="uiC1" class="ui-input" value="${esc(c.color_primario || '#f43f5e')}" style="height:48px;padding:4px;">
                             </div>
                             <div class="form-group">
-                                <label>Color Secundario</label>
-                                <input type="color" id="uiC2" class="ui-input" value="${esc(c.color_secundario || '#10b981')}" style="height:46px;padding:4px;">
+                                <label>Color de los paneles</label>
+                                <input type="color" id="uiPanel" class="ui-input" value="${esc(c.color_panel || '#141418')}" style="height:48px;padding:4px;">
                             </div>
-                        </div>
-                    </div>
-
-                    <div class="ui-card">
-                        <div class="card-head"><h3>${ico('modulos', 16)} FORMAS DE FONDO</h3></div>
-                        <div class="pattern-grid" id="patternGrid">
-                            ${BG_PATTERNS.map(pt => `
-                                <button type="button" class="pattern-card ${selectedPattern === pt.id ? 'active' : ''}" data-pat="${esc(pt.id)}">
-                                    <div class="pattern-thumb pt-${esc(pt.id)}"></div>
-                                    <div>
-                                        <strong style="font-size:12.5px;display:block;">${esc(pt.label)}</strong>
-                                        <small class="mono" style="font-size:10px;color:var(--ui-muted);">${esc(pt.desc)}</small>
-                                    </div>
-                                </button>
-                            `).join('')}
                         </div>
                     </div>
 
@@ -3039,7 +2940,7 @@ window.initRopaApp = () => {
                             <button type="button" class="ui-btn ghost xs" id="btnReplayTutorial">${ico('info', 13)} Ver tutorial</button>
                         </div>
                         <div class="form-group">
-                            <label>Elige la moneda (se aplica automáticamente en precios, gráficas y boletas)</label>
+                            <label>Moneda de la tienda</label>
                             <select id="uiMonedaSelect" class="ui-select">
                                 ${CURRENCIES.map(cur => `<option value="${cur.code}" ${(c.moneda || 'PEN') === cur.code ? 'selected' : ''}>${esc(cur.label)}</option>`).join('')}
                             </select>
@@ -3090,9 +2991,6 @@ window.initRopaApp = () => {
                                     <option value="spacious" ${c.densidad_ui === 'spacious' ? 'selected' : ''}>Amplia</option>
                                 </select>
                             </div>
-                            <div class="form-group"><label>Color Fondo Exacto</label><input type="color" id="uiBg" class="ui-input" value="${esc(c.color_fondo || '#090d16')}" style="height:42px;padding:4px;"></div>
-                            <div class="form-group"><label>Color Paneles Exacto</label><input type="color" id="uiPanel" class="ui-input" value="${esc(c.color_panel || '#111827')}" style="height:42px;padding:4px;"></div>
-                            <div class="form-group"><label>Color Texto Exacto</label><input type="color" id="uiTxt" class="ui-input" value="${esc(c.color_texto || '#f1f5f9')}" style="height:42px;padding:4px;"></div>
                             <div class="form-group"><label>Dias Alerta Vencimiento</label><input type="number" id="uiDiasVenc" class="ui-input mono" value="${c.alerta_vencimiento_dias || 30}" min="1"></div>
                         </div>
 
@@ -3220,26 +3118,6 @@ window.initRopaApp = () => {
                         </div>
                     </div>
 
-                    <div class="ui-card">
-                        <div class="card-head">
-                            <h3>${ico('store', 16)} Conexión a la Nube (Supabase + Google Auth)</h3>
-                            <span class="badge ${window.CloudEngine?.isCloudMode() ? 'ok' : 'info'}">${window.CloudEngine?.isCloudMode() ? 'NUBE SUPABASE' : 'BÓVEDA LOCAL CIFRADA'}</span>
-                        </div>
-                        <div class="form-grid">
-                            <div class="form-group">
-                                <label>Supabase Project URL</label>
-                                <input type="url" id="sbCfgUrl" class="ui-input mono" value="${esc(window.RopaConfig?.getSupabaseUrl() || '')}" placeholder="https://tu-proyecto.supabase.co">
-                            </div>
-                            <div class="form-group">
-                                <label>Supabase Anon Public Key</label>
-                                <input type="password" id="sbCfgKey" class="ui-input mono" value="${esc(window.RopaConfig?.getSupabaseKey() || '')}" placeholder="eyJhbGciOi...">
-                            </div>
-                        </div>
-                        <div class="toolbar-group" style="margin-top:10px;">
-                            <button type="button" class="ui-btn primary sm" id="btnSaveSbCfg">${ico('check', 14)} Guardar conexión nube</button>
-                            <button type="button" class="ui-btn ghost sm" id="btnClearSbCfg">Usar bóveda local</button>
-                        </div>
-                    </div>
                 </div>
             </form>
         `;
@@ -3298,19 +3176,6 @@ window.initRopaApp = () => {
                 `;
             } catch (err) { toast(err.message, 'error'); }
         });
-        document.getElementById('btnSaveSbCfg')?.addEventListener('click', () => {
-            try {
-                window.RopaConfig.saveLocalCloudConfig(document.getElementById('sbCfgUrl').value, document.getElementById('sbCfgKey').value);
-                toast('Conexión Supabase guardada. Recargando...', 'success');
-                setTimeout(() => location.href = 'login_admin.html', 900);
-            } catch (err) { toast(err.message, 'error'); }
-        });
-        document.getElementById('btnClearSbCfg')?.addEventListener('click', () => {
-            window.RopaConfig.saveLocalCloudConfig('', '');
-            toast('Cambiado a bóveda local cifrada. Recargando...', 'info');
-            setTimeout(() => location.href = 'login_admin.html', 900);
-        });
-
         const loadOptSolicitudes = async () => {
             const mount = document.getElementById('optReqsMount');
             if (!mount) return;
@@ -3507,28 +3372,21 @@ window.initRopaApp = () => {
             simbolo_moneda: currencySymbolOf(document.getElementById('uiMonedaSelect')?.value || 'PEN'),
             modo_tema: document.getElementById('uiTema').value,
             densidad_ui: document.getElementById('uiDensidad').value,
-            patron_fondo: selectedPattern,
-            grid_visible: selectedPattern !== 'ninguno',
             color_primario: document.getElementById('uiC1').value,
-            color_secundario: document.getElementById('uiC2').value,
-            color_fondo: document.getElementById('uiBg').value,
+            color_secundario: document.getElementById('uiC1').value,
+            color_fondo: state.ui.color_fondo || (document.getElementById('uiTema').value === 'light' ? THEME_MODES.light.color_fondo : THEME_MODES.dark.color_fondo),
             color_panel: document.getElementById('uiPanel').value,
-            color_texto: document.getElementById('uiTxt').value,
+            color_texto: state.ui.color_texto || (document.getElementById('uiTema').value === 'light' ? THEME_MODES.light.color_texto : THEME_MODES.dark.color_texto),
             alerta_vencimiento_dias: Number(document.getElementById('uiDiasVenc').value || 30),
             logo_base64: logoBase64,
             yape_qr_base64: yapeQrBase64,
             remove_yape_qr: removeYapeQr
         });
 
-        const applyPresetObj = (p) => {
-            document.getElementById('uiTema').value = p.modo_tema;
-            document.getElementById('uiC1').value = p.color_primario;
-            document.getElementById('uiC2').value = p.color_secundario;
-            document.getElementById('uiBg').value = p.color_fondo;
-            document.getElementById('uiPanel').value = p.color_panel;
-            document.getElementById('uiTxt').value = p.color_texto;
-            document.getElementById('btnQuickDark').className = 'ui-btn xs ' + (p.modo_tema !== 'light' ? 'primary' : 'ghost');
-            document.getElementById('btnQuickLight').className = 'ui-btn xs ' + (p.modo_tema === 'light' ? 'primary' : 'ghost');
+        const applyMode = (mode) => {
+            const selected = mode === 'light' ? THEME_MODES.light : THEME_MODES.dark;
+            document.getElementById('uiTema').value = selected.modo_tema;
+            state.ui = { ...state.ui, ...selected };
             applyTheme(collect());
         };
 
@@ -3550,29 +3408,12 @@ window.initRopaApp = () => {
             window.BodegaV12?.replayTutorial?.();
         });
 
-        document.getElementById('btnQuickDark').addEventListener('click', () => applyPresetObj(PRESETS.obsidian));
-        document.getElementById('btnQuickLight').addEventListener('click', () => applyPresetObj(PRESETS.cleanlight));
-
-        container.querySelectorAll('.preset-card').forEach(btn => {
-            btn.addEventListener('click', () => applyPresetObj(PRESETS[btn.dataset.p]));
+        ['uiDensidad', 'uiC1', 'uiPanel', 'uiNombre'].forEach(id => {
+            const el = document.getElementById(id);
+            el?.addEventListener('input', () => applyTheme(collect()));
+            el?.addEventListener('change', () => applyTheme(collect()));
         });
-
-        container.querySelectorAll('.pattern-card').forEach(btn => {
-            btn.addEventListener('click', () => {
-                selectedPattern = btn.dataset.pat;
-                container.querySelectorAll('.pattern-card').forEach(x => x.classList.toggle('active', x.dataset.pat === selectedPattern));
-                applyTheme(collect());
-            });
-        });
-
-        ['uiTema', 'uiDensidad', 'uiC1', 'uiC2', 'uiBg', 'uiPanel', 'uiTxt', 'uiNombre'].forEach(id => {
-            document.getElementById(id).addEventListener('input', () => applyTheme(collect()));
-            document.getElementById(id).addEventListener('change', () => applyTheme(collect()));
-        });
-
-        document.getElementById('uiTema').addEventListener('change', (e) => {
-            applyPresetObj(e.target.value === 'dark' ? PRESETS.obsidian : PRESETS.cleanlight);
-        });
+        document.getElementById('uiTema')?.addEventListener('change', (e) => applyMode(e.target.value));
 
         document.getElementById('formPersonalizacion').addEventListener('submit', async (e) => {
             e.preventDefault();
@@ -3637,11 +3478,8 @@ window.initRopaApp = () => {
             <div id="usrTabPermisos">
             <div class="ui-card">
                 <div class="toolbar">
-                    <h3>${ico('usuarios', 16)} CONTROL DE ACCESO Y PERMISOS POR MODULO</h3>
-                    <button class="ui-btn primary" id="btnNewUser">${ico('plus', 15)} Crear Usuario</button>
-                </div>
-                <div class="ui-alert ok mono" style="font-size:12px;">
-                    ${ico('shield', 14)} <strong>PROTECCION ACTIVA:</strong> La cuenta del <b>Administrador Principal</b> esta blindada de forma permanente: nunca puede ser desactivada, degradada ni eliminada por nadie.
+                    <h3>${ico('usuarios', 16)} CUENTAS DE ESTA TIENDA</h3>
+                    <button class="ui-btn primary" id="btnAddAccount">${ico('plus', 15)} Agregar cuenta</button>
                 </div>
                 <div class="table-wrap">
                     <table class="ui-table">
@@ -3708,37 +3546,19 @@ window.initRopaApp = () => {
         `;
 
         const openUserModal = (usr) => {
-            const isTargetMain = Boolean(usr) && (Boolean(usr.es_admin_principal) || Number(usr.id) === mainAdminId);
-            const perms = usr?.permisos_modulos || { dashboard: true, ventas: true, productos: true, inventario: true, clientes_credito: true, caja: true };
-            openModal(usr ? `EDITAR ${isTargetMain ? 'ADMIN PRINCIPAL' : 'PERMISOS'} // ${usr.username}` : 'CREAR USUARIO DEL SISTEMA', `
-                ${isTargetMain ? `
-                <div class="ui-alert ok mono" style="font-size:12px;">
-                    ${ico('shield', 14)} <strong>CUENTA SUPREMA PROTEGIDA:</strong> Solo puedes actualizar tu nombre, correo o contrasena. El Rol (ADMIN) y el Estado (ACTIVO) estan bloqueados permanentemente para evitar suspensiones accidentales.
-                </div>` : ''}
+            if (!usr) return;
+            const isTargetMain = Boolean(usr.es_admin_principal) || String(usr.id) === String(mainAdminId);
+            const perms = usr.permisos_modulos || { dashboard: true, ventas: true, productos: true, inventario: true, clientes_credito: true, caja: true };
+            openModal(isTargetMain ? 'Mi cuenta' : `Permisos de ${usr.nombre || usr.email}`, `
                 <form id="formUser">
                     <div class="form-grid">
-                        <div class="form-group"><label>Nombre Completo *</label><input type="text" id="fuNombre" class="ui-input" value="${esc(usr?.nombre || '')}" required></div>
-                        <div class="form-group"><label>Username *</label><input type="text" id="fuUser" class="ui-input mono" value="${esc(usr?.username || '')}" ${usr ? 'disabled' : 'required'}></div>
-                        <div class="form-group"><label>${usr ? 'Gmail / Correo (no editable)' : 'Email'}</label><input type="email" id="fuEmail" class="ui-input" value="${esc(usr?.email || '')}" ${usr ? 'disabled readonly' : ''}></div>
-                        <div class="form-group"><label>${usr ? 'Nueva Contrasena (opcional)' : 'Contrasena *'}</label><input type="password" id="fuPass" class="ui-input mono" ${usr ? '' : 'required'} minlength="6"></div>
-                        <div class="form-group">
-                            <label>Rol ${isTargetMain ? '(Bloqueado)' : ''}</label>
-                            <select id="fuRol" class="ui-select" ${isTargetMain ? 'disabled' : ''}>
-                                <option value="VENDEDOR" ${(!usr || usr.rol === 'VENDEDOR') ? 'selected' : ''}>VENDEDOR</option>
-                                <option value="ADMIN" ${(isTargetMain || usr?.rol === 'ADMIN') ? 'selected' : ''}>ADMIN</option>
-                            </select>
-                        </div>
-                        <div class="form-group">
-                            <label>Estado ${isTargetMain ? '(Protegido - No desactivable)' : ''}</label>
-                            <select id="fuActivo" class="ui-select" ${isTargetMain ? 'disabled' : ''}>
-                                <option value="1" ${(isTargetMain || !usr || usr.activo) ? 'selected' : ''}>${isTargetMain ? 'ACTIVO (PROTEGIDO)' : 'ACTIVO'}</option>
-                                ${!isTargetMain ? `<option value="0" ${(usr && !usr.activo) ? 'selected' : ''}>INACTIVO</option>` : ''}
-                            </select>
-                        </div>
+                        <div class="form-group"><label>Nombre</label><input type="text" id="fuNombre" class="ui-input" value="${esc(usr.nombre || '')}" required></div>
+                        <div class="form-group"><label>Cuenta Google</label><input type="email" class="ui-input" value="${esc(usr.email || '')}" disabled readonly></div>
+                        ${!isTargetMain ? `<div class="form-group"><label>Estado</label><select id="fuActivo" class="ui-select"><option value="1" ${usr.activo ? 'selected' : ''}>ACTIVO</option><option value="0" ${!usr.activo ? 'selected' : ''}>INACTIVO</option></select></div>` : ''}
                     </div>
-
+                    ${!isTargetMain ? `
                     <div id="fuPermsSection" style="margin:12px 0;">
-                        <label class="mono" style="font-size:11px;color:var(--ui-primary);display:block;margin-bottom:8px;">SELECCIONA LOS MODULOS PERMITIDOS PARA ESTE VENDEDOR:</label>
+                        <label class="mono" style="display:block;margin-bottom:8px;">MÓDULOS PERMITIDOS</label>
                         <div class="perm-grid">
                             ${Object.entries(catalog).filter(([k]) => k !== 'usuarios' && k !== 'modulos').map(([k, lbl]) => `
                                 <label class="perm-toggle">
@@ -3747,38 +3567,54 @@ window.initRopaApp = () => {
                                 </label>
                             `).join('')}
                         </div>
-                    </div>
-
-                    <button type="submit" class="ui-btn primary full">${ico('check', 15)} ${usr ? 'GUARDAR CAMBIOS' : 'CREAR USUARIO'}</button>
+                    </div>` : ''}
+                    <button type="submit" class="ui-btn primary full">GUARDAR CAMBIOS</button>
                 </form>
             `, () => {
-                const toggleSection = () => {
-                    document.getElementById('fuPermsSection').style.display = (isTargetMain || document.getElementById('fuRol').value === 'ADMIN') ? 'none' : 'block';
-                };
-                document.getElementById('fuRol').addEventListener('change', toggleSection);
-                toggleSection();
-
                 document.getElementById('formUser').addEventListener('submit', async (e) => {
                     e.preventDefault();
                     const permisos_modulos = {};
                     document.querySelectorAll('.fu-perm').forEach(cb => { permisos_modulos[cb.dataset.mod] = cb.checked; });
                     const payload = {
-                        id: usr?.id,
+                        id: usr.id,
                         nombre: document.getElementById('fuNombre').value.trim(),
-                        username: document.getElementById('fuUser').value.trim(),
-                        email: document.getElementById('fuEmail').value.trim(),
-                        password: document.getElementById('fuPass').value,
-                        rol: isTargetMain ? 'ADMIN' : document.getElementById('fuRol').value,
                         activo: isTargetMain ? true : (document.getElementById('fuActivo').value === '1'),
                         permisos_modulos
                     };
                     try {
-                        if (usr) await put('api/usuarios.php', payload);
-                        else await post('api/usuarios.php', payload);
-                        toast('Usuario y permisos guardados.', 'success');
+                        await put('api/usuarios.php', payload);
+                        toast('Cuenta actualizada.', 'success');
                         closeModal();
                         await renderUsuarios(container);
                     } catch (err) { toast(err.message, 'error'); }
+                });
+            });
+        };
+
+        const openAddAccountModal = () => {
+            openModal('Agregar cuenta a esta tienda', `
+                <form id="formAddStoreAccount">
+                    <div class="form-group">
+                        <label>Correo de Google del empleado</label>
+                        <input type="email" id="addAccountEmail" class="ui-input" placeholder="empleado@gmail.com" required>
+                    </div>
+                    <button type="submit" class="ui-btn primary full">${ico('plus', 15)} Agregar cuenta</button>
+                </form>
+            `, () => {
+                document.getElementById('formAddStoreAccount').addEventListener('submit', async (e) => {
+                    e.preventDefault();
+                    const email = document.getElementById('addAccountEmail').value.trim().toLowerCase();
+                    const submit = e.currentTarget.querySelector('[type="submit"]');
+                    submit.disabled = true;
+                    try {
+                        const result = await post('api/usuarios.php?action=agregar', { email, tienda_id: Number(boot.tiendaId) });
+                        toast(result.message || 'Cuenta añadida a la tienda.', 'success');
+                        closeModal();
+                        await renderUsuarios(container);
+                    } catch (err) {
+                        toast(err.message, 'error');
+                        submit.disabled = false;
+                    }
                 });
             });
         };
@@ -3849,7 +3685,7 @@ window.initRopaApp = () => {
         });
         document.getElementById('btnRefreshMonitor')?.addEventListener('click', loadMonitor);
 
-        document.getElementById('btnNewUser').addEventListener('click', () => openUserModal(null));
+        document.getElementById('btnAddAccount')?.addEventListener('click', openAddAccountModal);
         container.querySelectorAll('.btn-edit-usr').forEach(btn => {
             btn.addEventListener('click', () => openUserModal(usuarios.find(u => String(u.id) === String(btn.dataset.id))));
         });
@@ -3871,9 +3707,8 @@ window.initRopaApp = () => {
     }
 
     document.getElementById('btnQuickTheme')?.addEventListener('click', async () => {
-        const nextIsDark = (state.ui.modo_tema || 'dark') !== 'dark';
-        const target = nextIsDark ? PRESETS.obsidian : PRESETS.cleanlight;
-        const nextCfg = { ...state.ui, ...target };
+        const nextMode = (state.ui.modo_tema || 'dark') === 'dark' ? 'light' : 'dark';
+        const nextCfg = { ...state.ui, ...THEME_MODES[nextMode] };
         applyTheme(nextCfg);
         if (isAdmin || boot.user?.permisos?.personalizacion) {
             try { await post('api/personalizacion.php', nextCfg); } catch (_) {}
