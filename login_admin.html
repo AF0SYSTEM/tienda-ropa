@@ -9,17 +9,13 @@
     <link rel="icon" type="image/svg+xml" href="assets/img/favicon-pos.svg">
     <link rel="manifest" href="manifest.json">
     <style>
-        :root { --ui-primary: #f43f5e; --ui-secondary: #a855f7; --ui-bg: #09090b; --ui-panel: #141418; --ui-text: #f1f5f9; }
+        :root { --ui-primary: #f43f5e; --ui-secondary: #f43f5e; --ui-bg: #09090b; --ui-panel: #141418; --ui-text: #f1f5f9; }
     </style>
     <title>Administrador // TIENDA DE ROPA POS</title>
 </head>
 <body data-pattern="cuadricula" class="login-body">
     <div class="login-shell view-anim">
         <div class="ui-card login-card">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
-                <span class="e2ee-top-badge" id="modeBadge">🔒 AES-256-GCM</span>
-                <button type="button" class="ui-btn ghost xs" id="btnCloudCfg">Conectar Nube</button>
-            </div>
             <div class="login-header">
                 <h1>TIENDA DE ROPA // POS</h1>
                 <p>Administrador</p>
@@ -34,38 +30,13 @@
                     <span>Continuar con Google</span>
                 </button>
             </div>
-            <div class="login-divider"><span>o con usuario y contraseña</span></div>
 
-            <form id="loginForm" autocomplete="off">
-                <div class="form-group">
-                    <label>Usuario</label>
-                    <input type="text" id="inpUser" class="ui-input mono" placeholder="Ingresa tu usuario" required autofocus>
-                </div>
-                <div class="form-group">
-                    <label>Contraseña</label>
-                    <input type="password" id="inpPass" class="ui-input mono" placeholder="••••••••••••" required>
-                </div>
-                <button type="submit" id="btnSubmitLogin" class="ui-btn primary full">Entrar</button>
-            </form>
-
-            <div id="localDemoHint" style="display:none;margin-top:12px;text-align:center;font-size:11.5px;color:var(--ui-muted);" class="mono">
-                Bóveda local cifrada activa · Demo: <strong>admin / admin123</strong>
-            </div>
             <div style="margin-top:10px;text-align:center;">
                 <a href="login_empleado.html" style="font-size:12px;color:var(--ui-muted);text-decoration:none;">Ir a Vendedor →</a>
             </div>
         </div>
     </div>
 
-    <div id="modalOverlay" class="ui-modal-overlay" style="display:none;">
-        <div class="ui-modal" id="modalBox">
-            <div class="ui-modal-header">
-                <h3 id="modalTitle">Conectar Supabase + Google</h3>
-                <button class="icon-btn" id="modalClose">&times;</button>
-            </div>
-            <div class="ui-modal-body" id="modalBody"></div>
-        </div>
-    </div>
     <div id="toastContainer" class="toast-container"></div>
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -78,72 +49,31 @@
     <script>
         (() => {
             const PORTAL = 'admin';
-            const { openModal, closeModal, toast, esc } = window.AppAPI;
             const errBox = document.getElementById('loginError');
             const okBox = document.getElementById('loginOk');
             const showErr = (m) => { errBox.textContent = m; errBox.style.display = 'block'; okBox.style.display = 'none'; };
             const showOk = (m) => { okBox.textContent = m; okBox.style.display = 'block'; errBox.style.display = 'none'; };
 
-            document.getElementById('modalClose').addEventListener('click', closeModal);
-            document.getElementById('modalOverlay').addEventListener('click', (e) => { if (e.target.id === 'modalOverlay') closeModal(); });
-
             const isCloud = window.CloudEngine.isCloudMode();
-            const badge = document.getElementById('modeBadge');
-            badge.textContent = isCloud ? '🔒 Nube Supabase · E2EE' : '🔒 Bóveda Local · AES-256';
-            if (!isCloud) document.getElementById('localDemoHint').style.display = 'block';
+            if (!isCloud) {
+                showErr('No se pudo conectar con Supabase. Comprueba tu conexión a Internet y vuelve a cargar la página.');
+                document.getElementById('btnGoogleOAuth').disabled = true;
+            }
 
             (async () => {
-                if (isCloud) await window.CloudEngine.syncSupabaseSession(PORTAL);
+                if (!isCloud) return;
+                await window.CloudEngine.syncSupabaseSession(PORTAL);
                 const s = window.CloudEngine.getSession();
-                if (s?.user && ((PORTAL === 'admin' && s.portal === 'admin') || (PORTAL === 'empleado' && s.portal === 'empleado'))) {
+                if (s?.user && s.portal === PORTAL) {
                     location.href = PORTAL === 'admin'
                         ? (s.tiendaId ? 'index_admin.html' : 'tiendas_admin.html')
                         : (s.tiendaId ? 'index_empleado.html' : 'tiendas_empleado.html');
                 }
             })();
 
-            const openCloudModal = () => {
-                openModal('Conectar Nube (Supabase + Google)', `
-                    <form id="formSbModal">
-                        <p style="font-size:12.5px;color:var(--ui-muted);margin:0 0 12px;">
-                            Ejecuta <code>sql/supabase_schema.sql</code> en tu proyecto de Supabase, activa <strong>Google</strong> en Authentication y pega tus claves aquí (o en <code>assets/js/supabase-config.js</code>).
-                        </p>
-                        <div class="form-group">
-                            <label>Supabase Project URL</label>
-                            <input type="url" id="mSbUrl" class="ui-input mono" value="${esc(window.RopaConfig.getSupabaseUrl())}" placeholder="https://tu-proyecto.supabase.co" required>
-                        </div>
-                        <div class="form-group">
-                            <label>Supabase Anon Public Key</label>
-                            <input type="text" id="mSbKey" class="ui-input mono" value="${esc(window.RopaConfig.getSupabaseKey())}" placeholder="eyJhbGciOi..." required>
-                        </div>
-                        <div class="toolbar-group" style="margin-top:12px;justify-content:space-between;">
-                            <button type="button" class="ui-btn ghost sm" id="mSbLocal">Usar bóveda local</button>
-                            <button type="submit" class="ui-btn primary sm">Guardar y conectar</button>
-                        </div>
-                    </form>
-                `, () => {
-                    document.getElementById('mSbLocal')?.addEventListener('click', () => {
-                        window.RopaConfig.saveLocalCloudConfig('', '');
-                        toast('Modo bóveda local cifrada activado.', 'info');
-                        setTimeout(() => location.reload(), 500);
-                    });
-                    document.getElementById('formSbModal').addEventListener('submit', (e) => {
-                        e.preventDefault();
-                        try {
-                            window.RopaConfig.saveLocalCloudConfig(document.getElementById('mSbUrl').value, document.getElementById('mSbKey').value);
-                            toast('Conectado a Supabase. Recargando...', 'success');
-                            setTimeout(() => location.reload(), 600);
-                        } catch (ex) { toast(ex.message, 'error'); }
-                    });
-                });
-            };
-
-            document.getElementById('btnCloudCfg').addEventListener('click', openCloudModal);
-
             document.getElementById('btnGoogleOAuth').addEventListener('click', async () => {
                 if (!window.CloudEngine.isCloudMode()) {
-                    openCloudModal();
-                    toast('Conecta tu URL y Anon Key de Supabase para iniciar sesión con Google.', 'info');
+                    showErr('Supabase no está disponible. Actualiza la página o revisa la configuración de la aplicación.');
                     return;
                 }
                 showOk('Redirigiendo a Google...');
@@ -154,25 +84,6 @@
                 }
             });
 
-            document.getElementById('loginForm').addEventListener('submit', async (e) => {
-                e.preventDefault();
-                const btn = document.getElementById('btnSubmitLogin');
-                errBox.style.display = 'none';
-                btn.disabled = true;
-                btn.textContent = 'Verificando...';
-                try {
-                    const res = await window.CloudEngine.loginLocalPassword(
-                        document.getElementById('inpUser').value.trim(),
-                        document.getElementById('inpPass').value,
-                        PORTAL
-                    );
-                    location.href = res.redirect;
-                } catch (ex) {
-                    showErr(ex.message);
-                    btn.disabled = false;
-                    btn.textContent = 'Entrar';
-                }
-            });
         })();
     </script>
 </body>

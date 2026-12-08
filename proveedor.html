@@ -51,10 +51,6 @@
     <!-- PIN GATE -->
     <div id="pinGate" class="login-shell view-anim">
         <div class="ui-card login-card">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-                <span class="e2ee-top-badge" id="provModeBadge">🔒 PROVEEDOR</span>
-                <button type="button" class="ui-btn ghost xs" id="btnProvCloudCfg">Conectar Nube</button>
-            </div>
             <div class="login-header">
                 <h1>PANEL PROVEEDOR</h1>
                 <p>Acceso exclusivo para generar licencias</p>
@@ -68,7 +64,7 @@
                 <button type="submit" class="ui-btn primary full" id="btnEnterProv">Entrar al generador</button>
             </form>
             <div class="mono" style="margin-top:12px;text-align:center;font-size:11px;color:var(--ui-muted);">
-                PIN inicial: <strong>PROV-2026-MASTER</strong> (cámbialo al entrar)
+                Acceso privado del propietario del sistema.
             </div>
         </div>
     </div>
@@ -79,7 +75,7 @@
             <div class="stores-hero-top">
                 <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
                     <h1 style="font-size:21px;margin:0;">Panel de Licencias (Proveedor)</h1>
-                    <span class="e2ee-top-badge" id="provTopMode">🔒 Claves de 5 min</span>
+                    <span class="e2ee-top-badge" id="provTopMode">🔒 Supabase · Claves de 5 min</span>
                 </div>
                 <div class="toolbar-group">
                     <button type="button" class="ui-btn ghost sm" id="btnChangeProvPin">Cambiar PIN</button>
@@ -149,37 +145,15 @@
             let syncTimer = null;
 
             const isCloud = window.CloudEngine.isCloudMode();
-            document.getElementById('provModeBadge').textContent = isCloud ? '🔒 Nube Supabase' : '🔒 Bóveda Local';
-            document.getElementById('provTopMode').textContent = isCloud ? '🔒 Nube Supabase · 5 min' : '🔒 Bóveda Local · 5 min';
+            if (!isCloud) {
+                const err = document.getElementById('pinErr');
+                err.textContent = 'No se pudo conectar con Supabase. El panel de licencias requiere conexión a la nube.';
+                err.style.display = 'block';
+                document.getElementById('btnEnterProv').disabled = true;
+            }
 
             document.getElementById('modalClose').addEventListener('click', closeModal);
             document.getElementById('modalOverlay').addEventListener('click', (e) => { if (e.target.id === 'modalOverlay') closeModal(); });
-
-            document.getElementById('btnProvCloudCfg').addEventListener('click', () => {
-                openModal('Conectar Nube (Supabase)', `
-                    <form id="formProvSb">
-                        <div class="form-group"><label>Supabase Project URL</label><input type="url" id="pSbUrl" class="ui-input mono" value="${esc(window.RopaConfig.getSupabaseUrl())}" placeholder="https://tu-proyecto.supabase.co" required></div>
-                        <div class="form-group"><label>Supabase Anon Public Key</label><input type="text" id="pSbKey" class="ui-input mono" value="${esc(window.RopaConfig.getSupabaseKey())}" placeholder="eyJhbGciOi..." required></div>
-                        <div class="toolbar-group" style="margin-top:12px;justify-content:space-between;">
-                            <button type="button" class="ui-btn ghost sm" id="pSbLocal">Usar bóveda local</button>
-                            <button type="submit" class="ui-btn primary sm">Guardar</button>
-                        </div>
-                    </form>
-                `, () => {
-                    document.getElementById('pSbLocal')?.addEventListener('click', () => {
-                        window.RopaConfig.saveLocalCloudConfig('', '');
-                        location.reload();
-                    });
-                    document.getElementById('formProvSb').addEventListener('submit', (e) => {
-                        e.preventDefault();
-                        try {
-                            window.RopaConfig.saveLocalCloudConfig(document.getElementById('pSbUrl').value, document.getElementById('pSbKey').value);
-                            toast('Conectado a Supabase.', 'success');
-                            setTimeout(() => location.reload(), 500);
-                        } catch (ex) { toast(ex.message, 'error'); }
-                    });
-                });
-            });
 
             function updateTimerUI() {
                 const mm = String(Math.floor(Math.max(0, secondsLeft) / 60)).padStart(2, '0');
@@ -285,6 +259,7 @@
 
             document.getElementById('formProvPin').addEventListener('submit', async (e) => {
                 e.preventDefault();
+                if (!isCloud) return;
                 const err = document.getElementById('pinErr');
                 const btn = document.getElementById('btnEnterProv');
                 err.style.display = 'none';
@@ -347,7 +322,7 @@
                 });
             });
 
-            if (provPin) {
+            if (provPin && isCloud) {
                 enterProvider(provPin).catch(() => { sessionStorage.removeItem('ropa_prov_pin_live'); });
             }
         })();

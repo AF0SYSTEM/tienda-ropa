@@ -10,7 +10,7 @@
     <link rel="manifest" href="manifest.json">
     <title>Tiendas // Administrador</title>
     <style>
-        :root { --ui-primary: #f43f5e; --ui-secondary: #a855f7; --ui-bg: #09090b; --ui-panel: #141418; --ui-text: #f1f5f9; }
+        :root { --ui-primary: #f43f5e; --ui-secondary: #f43f5e; --ui-bg: #09090b; --ui-panel: #141418; --ui-text: #f1f5f9; }
     </style>
 </head>
 <body data-pattern="cuadricula" class="stores-body">
@@ -19,7 +19,6 @@
             <div class="stores-hero-top">
                 <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
                     <h1 style="font-size:22px;margin:0;">Tiendas</h1>
-                    <span class="e2ee-top-badge" id="e2eePill">🔒 AES-256-GCM</span>
                 </div>
                 <div class="toolbar-group" style="align-items:center;">
                     <button type="button" class="ui-btn primary" id="btnNewStore"></button>
@@ -103,7 +102,6 @@
             } else {
                 document.getElementById('admAvatarTxt').textContent = (u0.nombre || 'AD').slice(0, 2).toUpperCase();
             }
-            document.getElementById('e2eePill').textContent = window.CloudEngine.isCloudMode() ? '🔒 Nube RLS · AES-256' : '🔒 Bóveda E2EE · AES-256';
 
             const { get, post, put, del, toast, esc, openModal, closeModal } = window.AppAPI;
             const ico = (n, s = 16) => window.AppIcons.get(n, s);
@@ -176,12 +174,42 @@
                 try {
                     const data = await get('api/usuarios.php');
                     const usuarios = data.usuarios || [];
-                    document.getElementById('modalBody').innerHTML = `<div class="users-modal-list">${usuarios.map(u => `
-                        <div class="monitor-user-card">
-                            <div style="flex:1;min-width:0;"><strong>${esc(u.apodo || u.nombre)}</strong> <span class="badge ${u.rol === 'ADMIN' ? 'info' : 'ok'}">${esc(u.rol)}</span>
-                            <div class="mono" style="font-size:11.5px;color:var(--ui-muted);">@${esc(u.username)} ${u.email ? '• ' + esc(u.email) : ''}</div></div>
-                            ${String(u.id) !== String(u0.id) ? `<button type="button" class="ui-btn danger xs btn-del-u" data-id="${u.id}">Quitar</button>` : '<span class="badge warn">Tú</span>'}
-                        </div>`).join('')}</div>`;
+                    document.getElementById('modalBody').innerHTML = `
+                        <div class="toolbar" style="margin-bottom:12px;">
+                            <strong>${usuarios.length} cuentas</strong>
+                            <button type="button" class="ui-btn primary sm" id="btnAddStoreAccount">Agregar cuenta</button>
+                        </div>
+                        <div class="users-modal-list">${usuarios.map(u => `
+                            <div class="monitor-user-card">
+                                <div style="flex:1;min-width:0;"><strong>${esc(u.apodo || u.nombre)}</strong> <span class="badge ${u.rol === 'ADMIN' ? 'info' : 'ok'}">${esc(u.rol)}</span>
+                                <div class="mono" style="font-size:11.5px;color:var(--ui-muted);">${esc(u.email || u.username || '')}</div></div>
+                                ${String(u.id) !== String(u0.id) ? `<button type="button" class="ui-btn danger xs btn-del-u" data-id="${u.id}">Quitar</button>` : '<span class="badge warn">Tú</span>'}
+                            </div>`).join('')}</div>`;
+                    document.getElementById('btnAddStoreAccount')?.addEventListener('click', () => {
+                        if (!storesList.length) { toast('Primero crea una tienda.', 'error'); return; }
+                        openModal('Agregar cuenta a una tienda', `
+                            <form id="formAddStoreAccount">
+                                <div class="form-group"><label>Tienda</label><select id="addAccountStore" class="ui-select" required>${storesList.map(st => `<option value="${st.id}">${esc(st.nombre)}</option>`).join('')}</select></div>
+                                <div class="form-group"><label>Correo de Google del empleado</label><input type="email" id="addAccountEmail" class="ui-input" placeholder="empleado@gmail.com" required></div>
+                                <button type="submit" class="ui-btn primary full">Agregar cuenta</button>
+                            </form>
+                        `, () => {
+                            document.getElementById('formAddStoreAccount').addEventListener('submit', async (e) => {
+                                e.preventDefault();
+                                const submit = e.currentTarget.querySelector('[type="submit"]');
+                                submit.disabled = true;
+                                try {
+                                    const result = await post('api/usuarios.php?action=agregar', {
+                                        tienda_id: Number(document.getElementById('addAccountStore').value),
+                                        email: document.getElementById('addAccountEmail').value.trim().toLowerCase()
+                                    });
+                                    toast(result.message || 'Cuenta agregada.', 'success');
+                                    closeModal();
+                                    document.getElementById('btnAdminUsersList').click();
+                                } catch (err) { toast(err.message, 'error'); submit.disabled = false; }
+                            });
+                        });
+                    });
                     document.querySelectorAll('.btn-del-u').forEach(b => b.addEventListener('click', async () => {
                         if (!confirm('¿Quitar este vendedor de tus tiendas?')) return;
                         await del('api/usuarios.php?id=' + encodeURIComponent(b.dataset.id));
@@ -333,17 +361,12 @@
             function renderLicenseGate() {
                 const gate = document.getElementById('licenseGateCard');
                 const btnNew = document.getElementById('btnNewStore');
-                const pill = document.getElementById('e2eePill');
                 const mailEl = document.getElementById('licGateEmail');
                 if (mailEl) mailEl.textContent = u0.email || ('@' + (u0.username || 'admin'));
                 if (gate) gate.style.display = hasActiveLicense ? 'none' : 'block';
                 if (btnNew) {
                     btnNew.style.opacity = hasActiveLicense ? '1' : '0.55';
                     btnNew.title = hasActiveLicense ? 'Crear nueva tienda' : 'Activa tu licencia primero';
-                }
-                if (pill) {
-                    const baseTxt = window.CloudEngine.isCloudMode() ? '🔒 Nube RLS' : '🔒 Bóveda E2EE';
-                    pill.textContent = hasActiveLicense ? `${baseTxt} · Licencia Activa ✓` : `${baseTxt} · Sin Licencia`;
                 }
             }
 
