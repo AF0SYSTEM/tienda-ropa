@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="./style.css">
+    <link rel="icon" type="image/svg+xml" href="assets/img/favicon-pos.svg">
+    <link rel="manifest" href="manifest.json">
+    <title>Mis Tiendas // Vendedor</title>
+    <style>
+        :root { --ui-primary: #f43f5e; --ui-secondary: #a855f7; --ui-bg: #09090b; --ui-panel: #141418; --ui-text: #f1f5f9; }
+    </style>
+</head>
+<body data-pattern="cuadricula" class="stores-body">
+    <div class="stores-shell view-anim">
+        <div class="ui-card stores-hero">
+            <div class="stores-hero-top">
+                <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                    <h1 style="font-size:22px;margin:0;">Tiendas</h1>
+                    <span class="e2ee-top-badge">🔒 E2EE</span>
+                </div>
+                <div class="toolbar-group" style="align-items:center;">
+                    <button type="button" class="ui-btn primary" id="btnAddStoreByCode"></button>
+                    <button type="button" class="emp-profile-chip" id="btnOpenMyProfile" title="Mi perfil">
+                        <span class="emp-avatar-wrap" id="empAvWrap"><span class="emp-avatar-fallback" id="empAvTxt">VN</span><span class="online-dot-corner"></span></span>
+                        <span class="emp-chip-meta"><strong id="topEmpApodo">Vendedor</strong><small id="topEmpUser">@vendedor</small></span>
+                    </button>
+                    <a href="logout.html" class="ui-btn danger sm" id="btnLogoutStore">Salir</a>
+                </div>
+            </div>
+        </div>
+        <div id="storesGrid" class="stores-grid">
+            <div class="ui-card mono" style="text-align:center;padding:30px;color:var(--ui-primary);">Cargando...</div>
+        </div>
+    </div>
+
+    <div id="modalOverlay" class="ui-modal-overlay" style="display:none;">
+        <div class="ui-modal" id="modalBox">
+            <div class="ui-modal-header"><h3 id="modalTitle">TIENDA</h3><button class="icon-btn" id="modalClose">&times;</button></div>
+            <div class="ui-modal-body" id="modalBody"></div>
+        </div>
+    </div>
+    <div id="toastContainer" class="toast-container"></div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="assets/js/supabase-config.js"></script>
+    <script src="assets/js/crypto-vault.js"></script>
+    <script src="assets/js/ia-engine.js"></script>
+    <script src="assets/js/cloud-engine.js"></script>
+    <script src="assets/js/pdf-export.js"></script>
+    <script src="assets/js/icons.js"></script>
+    <script src="assets/js/api.js"></script>
+    <script>
+        (async () => {
+            if (window.CloudEngine.isCloudMode()) await window.CloudEngine.syncSupabaseSession('empleado');
+            const sess = window.CloudEngine.getSession();
+            if (!sess?.user || sess.portal === 'admin') { location.href = 'login_empleado.html'; return; }
+            window.APP_BOOT = { portal: 'empleado', csrf: 'e2ee', user: sess.user, ui: {} };
+
+            const u0 = sess.user;
+            document.getElementById('topEmpApodo').textContent = u0.apodo || u0.nombre;
+            document.getElementById('topEmpUser').textContent = '@' + (u0.username || 'vendedor');
+            if (u0.google_foto) {
+                document.getElementById('empAvWrap').innerHTML = `<img src="${window.AppAPI.esc(u0.google_foto)}" alt="Foto" referrerpolicy="no-referrer"><span class="online-dot-corner"></span>`;
+            } else {
+                document.getElementById('empAvTxt').textContent = (u0.apodo || u0.nombre || 'VN').slice(0, 2).toUpperCase();
+            }
+
+            const { get, post, toast, esc, openModal, closeModal } = window.AppAPI;
+            const ico = (n, s = 16) => window.AppIcons.get(n, s);
+            document.getElementById('btnAddStoreByCode').innerHTML = `${ico('plus', 15)} Agregar tienda`;
+            document.getElementById('btnLogoutStore').innerHTML = `${ico('logout', 14)} Salir`;
+            document.getElementById('modalClose').addEventListener('click', closeModal);
+            document.getElementById('modalOverlay').addEventListener('click', (e) => { if (e.target.id === 'modalOverlay') closeModal(); });
+
+            document.getElementById('btnAddStoreByCode').addEventListener('click', () => {
+                openModal('Agregar tienda', `
+                    <form id="formJoinStore">
+                        <div class="form-group">
+                            <label>ID especial de la tienda</label>
+                            <input type="text" id="joinStoreCode" class="ui-input mono" placeholder="Ej: ROP-8429K1" style="text-transform:uppercase;font-size:16px;" required autofocus>
+                        </div>
+                        <button type="submit" class="ui-btn primary full" style="margin-top:12px;">${ico('check', 15)} Agregar tienda</button>
+                    </form>
+                `, () => {
+                    document.getElementById('formJoinStore').addEventListener('submit', async (e) => {
+                        e.preventDefault();
+                        try {
+                            const r = await post('api/tiendas.php?action=unirse', { codigo_acceso: document.getElementById('joinStoreCode').value.trim().toUpperCase() });
+                            toast(r.message || 'Listo.', r.estado === 'APROBADO' ? 'success' : 'info');
+                            closeModal(); await loadStores(true);
+                        } catch (err) { toast(err.message, 'error'); }
+                    });
+                });
+            });
+
+            document.getElementById('btnOpenMyProfile').addEventListener('click', () => {
+                const p = window.APP_BOOT.user;
+                openModal('Mi perfil', `
+                    <form id="formEmpProf">
+                        <div class="form-grid">
+                            <div class="form-group"><label>Apodo</label><input type="text" id="epApodo" class="ui-input" value="${esc(p.apodo || p.nombre)}" required></div>
+                            <div class="form-group"><label>Usuario</label><input type="text" id="epUser" class="ui-input mono" value="${esc(p.username || '')}" required></div>
+                            ${p.email ? `<div class="form-group" style="grid-column:1 / -1;"><label>Gmail vinculado (no editable)</label><div class="ui-input mono" style="opacity:0.75;cursor:not-allowed;">${esc(p.email)}</div></div>` : ''}
+                            <div class="form-group" style="grid-column:1 / -1;"><label>Nueva contraseña (opcional)</label><input type="password" id="epPass" class="ui-input mono" minlength="6"></div>
+                        </div>
+                        <button type="submit" class="ui-btn primary full" style="margin-top:12px;">Guardar</button>
+                    </form>
+                `, () => {
+                    document.getElementById('formEmpProf').addEventListener('submit', async (e) => {
+                        e.preventDefault();
+                        try {
+                            const r = await post('api/presencia.php?action=perfil', { apodo: document.getElementById('epApodo').value.trim(), username: document.getElementById('epUser').value.trim(), password: document.getElementById('epPass').value });
+                            if (r.user) {
+                                window.APP_BOOT.user = r.user;
+                                document.getElementById('topEmpApodo').textContent = r.user.apodo || r.user.nombre;
+                                document.getElementById('topEmpUser').textContent = '@' + r.user.username;
+                            }
+                            toast('Perfil actualizado.', 'success'); closeModal();
+                        } catch (err) { toast(err.message, 'error'); }
+                    });
+                });
+            });
+
+            async function loadStores(silent = false) {
+                try {
+                    const data = await get('api/tiendas.php');
+                    const list = data.tiendas || [];
+                    const grid = document.getElementById('storesGrid');
+                    if (!list.length) {
+                        grid.innerHTML = `<div class="ui-card" style="grid-column:1 / -1;text-align:center;padding:38px 20px;"><div style="font-size:15px;color:var(--ui-muted);">Sin tiendas aún. Usa el botón <strong>+ Agregar tienda</strong> arriba con el ID especial.</div></div>`;
+                        return;
+                    }
+                    grid.innerHTML = list.map(s => {
+                        const isPend = s.mi_estado === 'PENDIENTE', locked = Boolean(s.suspendida);
+                        return `
+                        <div class="ui-card store-card store-card-simple ${(locked || isPend) ? 'store-suspended' : ''}">
+                            <div class="store-card-head" style="margin-bottom:14px;">
+                                <div class="store-avatar" style="overflow:hidden;">${s.logo_url ? `<img src="${esc(s.logo_url)}" style="width:100%;height:100%;object-fit:cover;">` : ico('store', 22)}</div>
+                                <div style="flex:1;min-width:0;"><h3 style="font-size:16px;margin:0;">${esc(s.nombre)}</h3></div>
+                                ${isPend ? '<span class="badge warn">Pendiente</span>' : (locked ? '<span class="badge danger">Bloqueada</span>' : '<span class="badge ok">Activa</span>')}
+                            </div>
+                            <div class="store-actions" style="display:flex;gap:8px;">
+                                ${isPend ? `<button class="ui-btn ghost full" disabled>Esperando aprobación</button>` : (locked ? `<button class="ui-btn danger full" disabled>Bloqueada</button>` : `<button class="ui-btn primary full btn-enter" data-id="${s.id}">${ico('check', 15)} Entrar</button>`)}
+                                <button type="button" class="icon-btn btn-leave" data-id="${s.id}" title="Quitar" style="color:var(--ui-danger);">&times;</button>
+                            </div>
+                        </div>`;
+                    }).join('');
+                    grid.querySelectorAll('.btn-enter').forEach(b => b.addEventListener('click', async () => {
+                        await post('api/tiendas.php?action=seleccionar', { id: Number(b.dataset.id) });
+                        location.href = 'index_empleado.html';
+                    }));
+                    grid.querySelectorAll('.btn-leave').forEach(b => b.addEventListener('click', async () => {
+                        if (!confirm('¿Quitar esta tienda de tu lista?')) return;
+                        await post('api/tiendas.php?action=salir_tienda_vendedor', { id: Number(b.dataset.id) });
+                        await loadStores(true);
+                    }));
+                } catch (err) { if (!silent) toast(err.message, 'error'); }
+            }
+            setInterval(() => loadStores(true), 2000);
+            loadStores();
+        })();
+    </script>
+</body>
+</html>

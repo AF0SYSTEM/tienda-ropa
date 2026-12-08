@@ -1,0 +1,16 @@
+{
+  "name": "Tienda de Ropa POS // Cifrado E2EE",
+  "short_name": "Ropa POS",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#09090b",
+  "theme_color": "#f43f5e",
+  "icons": [
+    {
+      "src": "assets/img/favicon-pos.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

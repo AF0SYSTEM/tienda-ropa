@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="./style.css">
+    <link rel="icon" type="image/svg+xml" href="assets/img/favicon-pos.svg">
+    <link rel="manifest" href="manifest.json">
+    <style>
+        :root { --ui-primary: #f43f5e; --ui-secondary: #a855f7; --ui-bg: #09090b; --ui-panel: #141418; --ui-text: #f1f5f9; }
+    </style>
+    <title>Cámara // TIENDA DE ROPA</title>
+    <style>
+        .cel-modes { display: grid; gap: 12px; }
+        .cel-mode-btn {
+            display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center;
+            padding: 24px 14px; border-radius: 16px; border: 2px solid var(--ui-border);
+            background: var(--ui-panel); color: var(--ui-text); font-family: inherit; cursor: pointer; width: 100%;
+        }
+        .cel-mode-btn strong { font-size: 18px; }
+        .cel-mode-btn span.sub { font-size: 13px; color: var(--ui-muted); }
+        .cel-back { background: none; border: 0; color: var(--ui-primary); font-size: 15px; font-weight: 600; padding: 6px 0; cursor: pointer; font-family: inherit; }
+        .cel-title { font-size: 18px; font-weight: 700; margin: 4px 0 12px; }
+        .cel-photo-row { display: flex; gap: 12px; align-items: center; margin-bottom: 12px; }
+        .cel-photo-row img { width: 84px; height: 84px; object-fit: cover; border-radius: 12px; border: 1px solid var(--ui-border-accent); }
+        .cel-field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 12px; }
+        .cel-field label { font-size: 14px; font-weight: 600; }
+        .cel-field .ui-input, .cel-field .ui-select { font-size: 17px; padding: 12px; }
+        .cel-prod-thumb { width: 46px; height: 46px; border-radius: 8px; object-fit: cover; flex-shrink: 0; background: rgba(148,163,184,.12); }
+        .cel-prod-btn { gap: 10px; }
+        .cel-ok { text-align: center; padding: 18px 8px; }
+        .cel-go { width: 100%; padding: 15px; font-size: 16px; font-weight: 700; }
+        .cam-file-wrap { position: relative; overflow: hidden; }
+        .cam-file-overlay { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 100px; z-index: 3; }
+        .live-cam-box { position: relative; border-radius: 14px; overflow: hidden; background: #000; border: 2px solid var(--ui-primary); margin-bottom: 12px; }
+        .live-cam-box video { width: 100%; max-height: 300px; object-fit: cover; display: block; }
+        .live-cam-reticle { position: absolute; inset: 18% 12%; border: 2px solid rgba(244,63,94,0.85); border-radius: 12px; box-shadow: 0 0 0 999px rgba(0,0,0,0.35); pointer-events: none; }
+        .live-cam-status { position: absolute; bottom: 8px; left: 8px; right: 8px; text-align: center; font-size: 12px; padding: 5px 10px; border-radius: 8px; background: rgba(2,6,23,0.78); color: #e2e8f0; }
+    </style>
+</head>
+<body data-pattern="ninguno" class="cel-body">
+    <div class="cel-shell">
+        <header class="ui-card cel-header">
+            <h1 id="celStoreTitle" style="font-size:19px;margin:0;">Cámara POS</h1>
+        </header>
+
+        <section id="scrHome" class="cel-modes">
+            <button type="button" class="cel-mode-btn" id="btnModeCaja">
+                <span id="icoModeCaja"></span>
+                <strong>Escanear / Enviar a caja</strong>
+                <span class="sub">Código QR en vivo (HTTPS) o foto</span>
+            </button>
+            <button type="button" class="cel-mode-btn" id="btnModeNuevo">
+                <span id="icoModeNuevo"></span>
+                <strong>Nueva prenda</strong>
+                <span class="sub">Foto, nombre, talla y precio</span>
+            </button>
+            <div class="ui-card" id="histCard" style="display:none;">
+                <div style="font-weight:700;margin-bottom:8px;">Enviados hoy</div>
+                <div id="celHistory" class="cel-history"></div>
+            </div>
+        </section>
+
+        <section id="scrCaja" style="display:none;">
+            <button type="button" class="cel-back" data-back>&larr; Volver</button>
+            <div class="ui-card">
+                <div class="cel-title">Enviar a la canasta</div>
+                <div id="liveCamWrap" style="display:none;">
+                    <div class="live-cam-box">
+                        <div id="html5QrMount" style="display:none;width:100%;"></div>
+                        <video id="liveCamVideo" autoplay playsinline muted></video>
+                        <div class="live-cam-reticle" id="liveCamReticle"></div>
+                        <div class="live-cam-status" id="liveCamStatus">Apunta al código QR...</div>
+                    </div>
+                    <div class="toolbar-group" style="margin-bottom:12px;">
+                        <button type="button" class="ui-btn danger full" id="btnStopLive">Cerrar cámara</button>
+                    </div>
+                </div>
+                <div id="cajaStep1">
+                    <button type="button" class="cel-big-shutter" id="btnStartLiveCam" style="width:100%;">
+                        <span id="icoShutterCaja"></span>
+                        <strong>Escanear QR en vivo</strong>
+                        <small>Agrega automáticamente a la canasta</small>
+                    </button>
+                    <div class="toolbar-group" style="justify-content:center;margin-top:12px;flex-wrap:wrap;">
+                        <div class="ui-btn ghost cam-file-wrap" style="margin:0;">
+                            Foto cámara
+                            <input type="file" id="cajaCam" class="cam-file-overlay" accept="image/*" capture="environment">
+                        </div>
+                        <button type="button" class="ui-btn ghost" id="btnCajaSinFoto">Buscar lista</button>
+                    </div>
+                    <form id="formQuickCode" style="display:flex;gap:8px;margin-top:12px;">
+                        <input type="text" id="quickQrInput" class="ui-input mono" placeholder="O escribe el código QR / N°..." style="flex:1;">
+                        <button type="submit" class="ui-btn primary sm">Agregar</button>
+                    </form>
+                </div>
+                <div id="cajaStep2" style="display:none;">
+                    <input type="text" id="cajaSearch" class="ui-input" placeholder="Buscar prenda..." style="margin-bottom:8px;font-size:16px;padding:12px;">
+                    <div id="cajaList" class="cel-prod-list"></div>
+                </div>
+            </div>
+        </section>
+
+        <section id="scrNuevo" style="display:none;">
+            <button type="button" class="cel-back" data-back>&larr; Volver</button>
+            <div class="ui-card">
+                <div class="cel-title">Nueva prenda</div>
+                <div class="cel-field"><label>Nombre *</label><input type="text" id="nNombre" class="ui-input" placeholder="Ej: Polo Oversize Negro"></div>
+                <div class="cel-field"><label>Código QR / N°</label><input type="text" id="nQr" class="ui-input mono" placeholder="Ej: 10025"></div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+                    <div class="cel-field"><label>Talla</label><select id="nTalla" class="ui-select"><option>Única</option><option>XS</option><option>S</option><option selected>M</option><option>L</option><option>XL</option><option>30</option><option>32</option><option>34</option></select></div>
+                    <div class="cel-field"><label>Color</label><input type="text" id="nColor" class="ui-input" placeholder="Negro"></div>
+                </div>
+                <div class="cel-field"><label>Precio venta *</label><input type="number" id="nPrecio" class="ui-input" step="0.10" placeholder="49.00"></div>
+                <div class="cel-field"><label>Stock inicial</label><input type="number" id="nStock" class="ui-input" value="1"></div>
+                <button type="button" class="ui-btn primary cel-go" id="btnGuardarNuevo">Guardar prenda</button>
+            </div>
+        </section>
+    </div>
+    <div id="toastContainer" class="toast-container"></div>
+
+    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="assets/js/supabase-config.js"></script>
+    <script src="assets/js/crypto-vault.js"></script>
+    <script src="assets/js/ia-engine.js"></script>
+    <script src="assets/js/cloud-engine.js"></script>
+    <script src="assets/js/icons.js"></script>
+    <script src="assets/js/api.js"></script>
+    <script src="assets/js/camera-optimizer.js"></script>
+    <script src="assets/js/qr-engine.js"></script>
+    <script>
+        (() => {
+            const params = new URLSearchParams(location.search);
+            const tId = params.get('t') || '1';
+            const cTok = params.get('k') || '';
+            const { toast, esc, money } = window.AppAPI;
+            const ico = (n, s = 16) => window.AppIcons.get(n, s);
+            const $ = (id) => document.getElementById(id);
+
+            let catalog = [], sentHistory = [], html5Scanner = null, lastSentAt = 0;
+
+            $('icoModeCaja').innerHTML = ico('ventas', 32);
+            $('icoModeNuevo').innerHTML = ico('plus', 32);
+            $('icoShutterCaja').innerHTML = ico('camera', 34);
+
+            const stopLive = () => {
+                if (html5Scanner) { const h = html5Scanner; html5Scanner = null; h.stop().then(() => h.clear()).catch(() => {}); }
+                $('liveCamWrap').style.display = 'none';
+            };
+            const show = (id) => { stopLive(); ['scrHome','scrCaja','scrNuevo'].forEach(x => $(x).style.display = x === id ? (x === 'scrHome' ? 'grid' : 'block') : 'none'); };
+            document.querySelectorAll('[data-back]').forEach(b => b.addEventListener('click', () => show('scrHome')));
+
+            const api = (action, body) => window.CloudEngine.request(`api/camara_pos.php?action=${action}&t=${encodeURIComponent(tId)}&k=${encodeURIComponent(cTok)}`, body ? 'POST' : 'GET', body || null);
+
+            async function loadCat() {
+                try {
+                    const d = await api('catalogo');
+                    catalog = d.productos || [];
+                    if (d.tienda?.nombre) $('celStoreTitle').textContent = d.tienda.nombre;
+                } catch (_) {}
+            }
+            const pushHist = (nom, tipo) => {
+                sentHistory.unshift({ nom, tipo, hora: new Date().toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' }) });
+                $('histCard').style.display = 'block';
+                $('celHistory').innerHTML = sentHistory.slice(0, 10).map(it => `<div class="cel-hist-row"><div><strong>${esc(it.nom)}</strong><div style="font-size:12px;color:var(--ui-muted);">${esc(it.hora)} · ${esc(it.tipo)}</div></div></div>`).join('');
+            };
+
+            async function sendCode(code) {
+                try {
+                    const d = await api('enviar', { codigo: String(code).trim(), cantidad: 1 });
+                    window.QREngine?.beep(true);
+                    toast('Agregado a la canasta: ' + d.producto.nombre, 'success');
+                    pushHist(d.producto.nombre, 'QR ' + code);
+                    return true;
+                } catch (err) {
+                    window.QREngine?.beep(false);
+                    toast(err.message, 'error');
+                    return false;
+                }
+            }
+
+            $('btnModeCaja').addEventListener('click', () => { show('scrCaja'); $('cajaStep1').style.display = 'block'; $('cajaStep2').style.display = 'none'; loadCat(); });
+            $('btnModeNuevo').addEventListener('click', () => { show('scrNuevo'); loadCat(); });
+            $('btnStopLive').addEventListener('click', stopLive);
+            $('btnStartLiveCam').addEventListener('click', async () => {
+                if (!window.Html5Qrcode) { toast('Cargando lector QR...', 'info'); return; }
+                $('liveCamVideo').style.display = 'none';
+                $('liveCamReticle').style.display = 'none';
+                $('html5QrMount').style.display = 'block';
+                $('liveCamWrap').style.display = 'block';
+                html5Scanner = new window.Html5Qrcode('html5QrMount');
+                try {
+                    await html5Scanner.start({ facingMode: 'environment' }, { fps: 10, qrbox: { width: 220, height: 220 } }, (txt) => {
+                        if (Date.now() - lastSentAt < 2000) return;
+                        lastSentAt = Date.now();
+                        sendCode(txt);
+                    }, () => {});
+                } catch (err) {
+                    stopLive();
+                    toast('Permiso de cámara denegado. Usa el recuadro de código o Foto cámara.', 'error');
+                }
+            });
+            $('cajaCam').addEventListener('change', async (e) => {
+                const f = e.target.files?.[0]; e.target.value = '';
+                if (!f) return;
+                const decoded = await window.QREngine?.decodeImageFile?.(f).catch(() => null);
+                if (decoded) await sendCode(decoded);
+                else toast('No se detectó QR en esa foto.', 'info');
+            });
+            $('formQuickCode').addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const c = $('quickQrInput').value.trim();
+                if (c && await sendCode(c)) $('quickQrInput').value = '';
+            });
+            const drawList = () => {
+                const q = ($('cajaSearch').value || '').toLowerCase();
+                $('cajaList').innerHTML = catalog.filter(p => !q || `${p.nombre} ${p.talla} ${p.qr_code}`.toLowerCase().includes(q)).slice(0, 40).map(p => `
+                    <button type="button" class="cel-prod-btn" data-id="${p.id}">
+                        <div style="text-align:left;flex:1;"><strong>${esc(p.nombre)}</strong><small style="display:block;color:var(--ui-muted);">${esc(p.talla)} · Stock: ${p.stock_actual}</small></div>
+                        <span class="mono" style="color:var(--ui-secondary);font-weight:700;">${money(p.precio_venta)}</span>
+                    </button>`).join('');
+                $('cajaList').querySelectorAll('.cel-prod-btn').forEach(b => b.addEventListener('click', async () => {
+                    try {
+                        const d = await api('enviar', { producto_id: Number(b.dataset.id), cantidad: 1 });
+                        toast('Enviado: ' + d.producto.nombre, 'success');
+                        pushHist(d.producto.nombre, 'Lista');
+                    } catch (err) { toast(err.message, 'error'); }
+                }));
+            };
+            $('btnCajaSinFoto').addEventListener('click', () => { $('cajaStep1').style.display = 'none'; $('cajaStep2').style.display = 'block'; drawList(); });
+            $('cajaSearch').addEventListener('input', drawList);
+            $('btnGuardarNuevo').addEventListener('click', async () => {
+                const nombre = $('nNombre').value.trim(), precio = Number($('nPrecio').value || 0);
+                if (!nombre || precio <= 0) { toast('Escribe nombre y precio.', 'error'); return; }
+                try {
+                    await api('nuevo_producto', { nombre, qr_code: $('nQr').value.trim(), talla: $('nTalla').value, color: $('nColor').value.trim(), precio_venta: precio, stock: Number($('nStock').value || 1) });
+                    toast('Prenda guardada.', 'success');
+                    $('nNombre').value = ''; $('nQr').value = ''; $('nPrecio').value = '';
+                    loadCat();
+                } catch (err) { toast(err.message, 'error'); }
+            });
+            loadCat();
+        })();
+    </script>
+</body>
+</html>
