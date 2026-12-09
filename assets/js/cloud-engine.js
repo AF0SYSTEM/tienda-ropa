@@ -1393,33 +1393,6 @@ window.CloudEngine = (() => {
         }
 
         // --- IA ENGINE (LOCAL NLU) ---
-        if (file === 'licencias.php') {
-            if (act === 'estado') {
-                if (!uid) throw Object.assign(new Error('No autenticado'), { status: 401 });
-                const prof = assertOk(await sb.from('profiles').select('licencia_activa, email, licencia_activada_en').eq('id', uid).maybeSingle());
-                const active = Boolean(prof?.licencia_activa);
-                if (sess?.user) { sess.user.licencia_activa = active; setSession(sess); }
-                return { licencia_activa: active, email: prof?.email || sess?.user?.email || '', activada_en: prof?.licencia_activada_en || null };
-            }
-            if (act === 'activar') {
-                const res = assertOk(await sb.rpc('rpc_activar_licencia', { p_clave: String(b.clave || '').trim() }));
-                if (sess?.user && res?.activada) { sess.user.licencia_activa = true; setSession(sess); }
-                return res;
-            }
-            if (act === 'generar_clave') {
-                return assertOk(await sb.rpc('rpc_generar_clave_5min', { p_pin: String(b.pin || ''), p_forzar: Boolean(b.forzar) }));
-            }
-            if (act === 'listar') {
-                return assertOk(await sb.rpc('rpc_listar_licencias', { p_pin: String(b.pin || '') }));
-            }
-            if (act === 'toggle_usuario') {
-                return assertOk(await sb.rpc('rpc_toggle_licencia_usuario', { p_pin: String(b.pin || ''), p_user_id: b.user_id, p_activar: Boolean(b.activar) }));
-            }
-            if (act === 'cambiar_pin') {
-                return assertOk(await sb.rpc('rpc_cambiar_pin_proveedor', { p_pin_actual: String(b.pin_actual || ''), p_pin_nuevo: String(b.pin_nuevo || '') }));
-            }
-        }
-
         if (file === 'ia.php') {
             requireAuth();
             const c = await decCfg(getCfg(tid));
@@ -1976,6 +1949,33 @@ window.CloudEngine = (() => {
                 out.pending_requests = st.total_pendientes || 0;
             }
             return out;
+        }
+
+        if (file === 'licencias.php') {
+            if (act === 'estado') {
+                if (!uid) throw Object.assign(new Error('No autenticado'), { status: 401 });
+                const prof = assertOk(await sb.from('profiles').select('licencia_activa, email, licencia_activada_en').eq('id', uid).maybeSingle());
+                const active = Boolean(prof?.licencia_activa);
+                if (sess?.user) { sess.user.licencia_activa = active; setSession(sess); }
+                return { licencia_activa: active, email: prof?.email || sess?.user?.email || '', activada_en: prof?.licencia_activada_en || null };
+            }
+            if (act === 'activar') {
+                const res = assertOk(await sb.rpc('rpc_activar_licencia', { p_clave: String(b.clave || '').trim() }));
+                if (sess?.user && res?.activada) { sess.user.licencia_activa = true; setSession(sess); }
+                return res;
+            }
+            if (act === 'generar_clave') {
+                return assertOk(await sb.rpc('rpc_generar_clave_5min', { p_pin: String(b.pin || ''), p_forzar: Boolean(b.forzar) }));
+            }
+            if (act === 'listar') {
+                return assertOk(await sb.rpc('rpc_listar_licencias', { p_pin: String(b.pin || '') }));
+            }
+            if (act === 'toggle_usuario') {
+                return assertOk(await sb.rpc('rpc_toggle_licencia_usuario', { p_pin: String(b.pin || ''), p_user_id: b.user_id, p_activar: Boolean(b.activar) }));
+            }
+            if (act === 'cambiar_pin') {
+                return assertOk(await sb.rpc('rpc_cambiar_pin_proveedor', { p_pin_actual: String(b.pin_actual || ''), p_pin_nuevo: String(b.pin_nuevo || '') }));
+            }
         }
 
         if (file === 'ia.php') {
