@@ -1,5 +1,5 @@
 -- ============================================================================
--- TIENDA DE ROPA POS — SUPABASE POSTGRESQL SCHEMA + STRICT RLS + E2EE READY
+-- AF SYSTEM — SUPABASE POSTGRESQL SCHEMA + STRICT RLS + E2EE READY
 -- Pega y ejecuta este script UNA SOLA VEZ en Supabase -> SQL Editor -> Run
 -- ============================================================================
 
@@ -406,16 +406,39 @@ ALTER TABLE public.auditoria_sistema ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.usuario_historial_cambios ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.tutorial_vistos_email ENABLE ROW LEVEL SECURITY;
 
--- PROFILES: solo ves tu propio perfil o el de vendedores vinculados a TUS tiendas
+-- PROFILES: funcion SECURITY DEFINER para evitar recursion RLS entre profiles y tiendas
+CREATE OR REPLACE FUNCTION public.puede_ver_perfil(p_uid UUID)
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+    SELECT EXISTS (
+        SELECT 1
+        FROM public.tienda_miembros tm
+        JOIN public.tiendas t ON t.id = tm.tienda_id
+        WHERE (tm.usuario_id = p_uid AND t.creado_por = auth.uid())
+           OR (t.creado_por = p_uid AND tm.usuario_id = auth.uid())
+           OR (
+               tm.usuario_id = p_uid
+               AND EXISTS (
+                   SELECT 1 FROM public.tienda_miembros tm2
+                   WHERE tm2.tienda_id = tm.tienda_id
+                     AND tm2.usuario_id = auth.uid()
+               )
+           )
+    );
+$$;
+
 DROP POLICY IF EXISTS "profiles_select_isolated" ON public.profiles;
 CREATE POLICY "profiles_select_isolated" ON public.profiles FOR SELECT USING (
     id = auth.uid()
-    OR id IN (
-        SELECT tm.usuario_id FROM public.tienda_miembros tm
-        JOIN public.tiendas t ON t.id = tm.tienda_id
-        WHERE t.creado_por = auth.uid()
-    )
+    OR public.puede_ver_perfil(id)
 );
+ALTER TABLE public.profiles NO FORCE ROW LEVEL SECURITY;
+ALTER TABLE public.tiendas NO FORCE ROW LEVEL SECURITY;
+ALTER TABLE public.tienda_miembros NO FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "profiles_update_self" ON public.profiles;
 CREATE POLICY "profiles_update_self" ON public.profiles FOR UPDATE USING (id = auth.uid()) WITH CHECK (id = auth.uid());
 
@@ -848,7 +871,7 @@ END;
 $$;
 
 
--- TIENDA DE ROPA POS: añadir cuentas a una tienda por correo Google.
+-- AF SYSTEM: añadir cuentas a una tienda por correo Google.
 -- Ejecutar una sola vez en Supabase -> SQL Editor -> Run.
 
 CREATE TABLE IF NOT EXISTS public.tienda_invitaciones (
@@ -1072,3 +1095,114 @@ GRANT EXECUTE ON FUNCTION public.rpc_admin_actualizar_cuenta(BIGINT, UUID, TEXT,
 -- Mantener un único color para todos los botones.
 ALTER TABLE public.configuracion_sistema ALTER COLUMN color_secundario SET DEFAULT '#f43f5e';
 UPDATE public.configuracion_sistema SET color_secundario = color_primario;
+
+
+-- ============================================================================
+-- AF SYSTEM: CUENTAS DUALES (VENDEDOR + ADMIN) Y PERMISOS GRANT
+-- ============================================================================
+CREATE OR REPLACE FUNCTION public.rpc_claim_initial_admin()
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_uid UUID := auth.uid();
+BEGIN
+    IF v_uid IS NULL THEN RAISE EXCEPTION 'Inicia sesión con Google.'; END IF;
+    UPDATE public.profiles SET rol = 'ADMIN' WHERE id = v_uid;
+    RETURN jsonb_build_object('claimed', TRUE);
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.rpc_admin_agregar_cuenta(p_tienda_id BIGINT, p_email TEXT)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_uid UUID := auth.uid();
+    v_email TEXT := LOWER(TRIM(COALESCE(p_email, '')));
+    v_store RECORD;
+    v_profile RECORD;
+BEGIN
+    IF v_uid IS NULL THEN RAISE EXCEPTION 'Inicia sesión para continuar.'; END IF;
+    IF v_email !~ '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$' THEN
+        RAISE EXCEPTION 'Escribe un correo válido.';
+    END IF;
+    SELECT id, nombre INTO v_store FROM public.tiendas WHERE id = p_tienda_id AND creado_por = v_uid AND activo = TRUE;
+    IF NOT FOUND THEN RAISE EXCEPTION 'No tienes permiso para agregar cuentas a esa tienda.'; END IF;
+    SELECT id, nombre, email INTO v_profile FROM public.profiles WHERE LOWER(email) = v_email LIMIT 1;
+    IF FOUND THEN
+        IF v_profile.id = v_uid THEN RAISE EXCEPTION 'Ya eres el administrador de esta tienda.'; END IF;
+        INSERT INTO public.tienda_miembros (tienda_id, usuario_id, estado)
+        VALUES (v_store.id, v_profile.id, 'APROBADO')
+        ON CONFLICT (tienda_id, usuario_id) DO UPDATE SET estado = 'APROBADO', actualizado_en = NOW();
+        DELETE FROM public.tienda_invitaciones WHERE tienda_id = v_store.id AND LOWER(email) = v_email;
+        RETURN jsonb_build_object('estado', 'AGREGADO', 'message', COALESCE(v_profile.nombre, v_email) || ' ya tiene acceso a ' || v_store.nombre || '.');
+    END IF;
+    INSERT INTO public.tienda_invitaciones (tienda_id, email, creado_por)
+    VALUES (v_store.id, v_email, v_uid)
+    ON CONFLICT (tienda_id, email) DO UPDATE SET creado_por = EXCLUDED.creado_por, creado_en = NOW(), aceptada_por = NULL, aceptada_en = NULL;
+    RETURN jsonb_build_object('estado', 'INVITADO', 'message', 'Invitación guardada. La cuenta tendrá acceso cuando inicie sesión con ese Gmail.');
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.rpc_admin_actualizar_cuenta(
+    p_tienda_id BIGINT,
+    p_usuario_id UUID,
+    p_nombre TEXT,
+    p_permisos JSONB,
+    p_activo BOOLEAN
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_uid UUID := auth.uid();
+    v_name TEXT := TRIM(COALESCE(p_nombre, ''));
+    v_perms JSONB := COALESCE(p_permisos, '{}'::jsonb) || '{"usuarios":false,"modulos":false}'::jsonb;
+BEGIN
+    IF v_uid IS NULL THEN RAISE EXCEPTION 'Inicia sesión para continuar.'; END IF;
+    IF p_usuario_id IS NULL OR p_usuario_id = v_uid THEN RAISE EXCEPTION 'No puedes cambiar los permisos de tu propia cuenta.'; END IF;
+    IF v_name = '' THEN RAISE EXCEPTION 'El nombre es obligatorio.'; END IF;
+    IF p_permisos IS NOT NULL AND jsonb_typeof(p_permisos) <> 'object' THEN RAISE EXCEPTION 'La lista de permisos no es válida.'; END IF;
+    IF NOT EXISTS (SELECT 1 FROM public.tiendas WHERE id = p_tienda_id AND creado_por = v_uid AND activo = TRUE) THEN
+        RAISE EXCEPTION 'No tienes permiso para administrar esta tienda.';
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM public.tienda_miembros WHERE tienda_id = p_tienda_id AND usuario_id = p_usuario_id AND estado = 'APROBADO') THEN
+        RAISE EXCEPTION 'Esta cuenta no pertenece a la tienda seleccionada.';
+    END IF;
+    UPDATE public.profiles SET nombre = v_name, apodo = v_name, permisos_modulos = v_perms, activo = COALESCE(p_activo, TRUE)
+    WHERE id = p_usuario_id AND id <> v_uid;
+    IF NOT FOUND THEN RAISE EXCEPTION 'Cuenta no encontrada.'; END IF;
+    RETURN jsonb_build_object('ok', TRUE, 'message', 'Cuenta actualizada.');
+END;
+$$;
+
+GRANT USAGE ON SCHEMA public TO anon, authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE
+    public.profiles, public.tiendas, public.tienda_miembros, public.configuracion_sistema,
+    public.categorias, public.productos, public.lotes, public.clientes_credito,
+    public.caja_sesiones, public.caja_movimientos_extra, public.ventas, public.venta_detalles,
+    public.venta_pagos, public.abonos_credito, public.kardex_movimientos, public.pos_camara_cola,
+    public.notificaciones_sistema, public.auditoria_sistema, public.usuario_historial_cambios,
+    public.tutorial_vistos_email
+TO authenticated;
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO authenticated;
+GRANT EXECUTE ON FUNCTION
+    public.is_store_owner(BIGINT), public.is_store_approved_member(BIGINT), public.can_access_store(BIGINT), public.puede_ver_perfil(UUID),
+    public.rpc_join_store_by_code(TEXT), public.rpc_activar_licencia(TEXT),
+    public.rpc_admin_agregar_cuenta(BIGINT, TEXT), public.rpc_claim_initial_admin(),
+    public.rpc_admin_actualizar_cuenta(BIGINT, UUID, TEXT, JSONB, BOOLEAN)
+TO authenticated;
+GRANT EXECUTE ON FUNCTION
+    public.rpc_camara_catalogo(BIGINT, TEXT),
+    public.rpc_camara_enviar(BIGINT, TEXT, BIGINT, TEXT, NUMERIC, TEXT),
+    public.rpc_generar_clave_5min(TEXT, BOOLEAN), public.rpc_listar_licencias(TEXT),
+    public.rpc_toggle_licencia_usuario(TEXT, UUID, BOOLEAN), public.rpc_cambiar_pin_proveedor(TEXT, TEXT)
+TO anon, authenticated;
+NOTIFY pgrst, 'reload schema';

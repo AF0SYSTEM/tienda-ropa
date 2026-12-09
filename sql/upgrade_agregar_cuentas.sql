@@ -1,4 +1,4 @@
--- TIENDA DE ROPA POS: añadir cuentas a una tienda por correo Google.
+-- AF SYSTEM: añadir cuentas a una tienda por correo Google.
 -- Ejecutar una sola vez en Supabase -> SQL Editor -> Run.
 
 CREATE TABLE IF NOT EXISTS public.tienda_invitaciones (
