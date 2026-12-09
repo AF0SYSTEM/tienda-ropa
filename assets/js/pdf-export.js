@@ -27,7 +27,7 @@ window.PdfExport = (() => {
     function buildBoletaPdfBlob(venta, ui) {
         const sym = ui?.simbolo_moneda || 'S/';
         const fmt = (n) => `${sym} ${Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-        const nombre = String(ui?.nombre_bodega || 'BOUTIQUE').toUpperCase();
+        const nombre = String(ui?.nombre_bodega || 'AF SYSTEM').toUpperCase();
 
         const lines = [];
         const add = (t, b = false, c = false, s = 9) => lines.push({ t, b, c, s });
@@ -146,8 +146,8 @@ window.PdfExport = (() => {
             </style></head><body>
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
                 <div>
-                    <h1>${esc(ui?.nombre_bodega || 'TIENDA DE ROPA')} — ${esc(title)}</h1>
-                    <div class="sub">Generado: ${new Date().toLocaleString('es-PE')}</div>
+                    <h1>${esc(ui?.nombre_bodega || 'AF SYSTEM')} — ${esc(title)}</h1>
+                    <div class="sub">Generado: ${new Date().toLocaleString('es-PE')} · AF SYSTEM</div>
                 </div>
                 <button class="no-print" onclick="window.print()" style="padding:8px 14px;cursor:pointer;">Imprimir / Guardar PDF</button>
             </div>

@@ -6,7 +6,7 @@
 window.ROPA_CLOUD_CONFIG = {
     SUPABASE_URL: 'https://hljlhiebuumpbrnopvxi.supabase.co',
     SUPABASE_ANON_KEY: 'sb_publishable_Y5aXbo8EyC64hW-paBNZmQ_wUUHJx7V',
-    APP_NAME: 'TIENDA DE ROPA // POS'
+    APP_NAME: 'AF SYSTEM'
 };
 
 window.RopaConfig = (() => {

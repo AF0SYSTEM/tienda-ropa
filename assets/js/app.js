@@ -155,7 +155,7 @@ window.initRopaApp = () => {
             }`;
         }
         const bn = document.getElementById('brandName');
-        if (bn) bn.textContent = state.ui.nombre_bodega || 'TIENDA DE ROPA // POS';
+        if (bn) bn.textContent = state.ui.nombre_bodega || 'AF SYSTEM';
         const logoBox = document.getElementById('brandLogoBox');
         if (logoBox && state.ui.logo_url) {
             logoBox.innerHTML = `<img src="${esc(state.ui.logo_url)}" alt="Logo">`;
