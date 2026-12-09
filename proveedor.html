@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <title>Panel Proveedor // Claves de Activación (5 min)</title>
+    <title>Panel Proveedor // AF SYSTEM</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="./style.css">
@@ -52,8 +52,8 @@
     <div id="pinGate" class="login-shell view-anim">
         <div class="ui-card login-card">
             <div class="login-header">
-                <h1>PANEL PROVEEDOR</h1>
-                <p>Acceso exclusivo para generar licencias</p>
+                <h1>AF SYSTEM</h1>
+                <p>Panel Proveedor · Licencias</p>
             </div>
             <div id="pinErr" class="ui-alert danger" style="display:none;"></div>
             <form id="formProvPin" autocomplete="off">
@@ -74,7 +74,7 @@
         <div class="ui-card stores-hero">
             <div class="stores-hero-top">
                 <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-                    <h1 style="font-size:21px;margin:0;">Panel de Licencias (Proveedor)</h1>
+                    <h1 style="font-size:21px;margin:0;">AF SYSTEM // Licencias</h1>
                     <span class="e2ee-top-badge" id="provTopMode">🔒 Supabase · Claves de 5 min</span>
                 </div>
                 <div class="toolbar-group">
@@ -130,6 +130,12 @@
     <div id="toastContainer" class="toast-container"></div>
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script>
+        // Fallback CDN: algunos despliegues o redes bloquean jsDelivr.
+        if (!window.supabase || typeof window.supabase.createClient !== 'function') {
+            document.write('<script src="https://unpkg.com/@supabase/supabase-js@2"><\/script>');
+        }
+    </script>
     <script src="assets/js/supabase-config.js"></script>
     <script src="assets/js/crypto-vault.js"></script>
     <script src="assets/js/cloud-engine.js"></script>

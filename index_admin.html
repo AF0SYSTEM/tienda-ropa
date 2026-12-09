@@ -8,7 +8,7 @@
     <link rel="stylesheet" href="./style.css">
     <link rel="icon" type="image/svg+xml" href="assets/img/favicon-pos.svg">
     <link rel="manifest" href="manifest.json">
-    <title>TIENDA DE ROPA // Panel Admin</title>
+    <title>AF SYSTEM // Panel Admin</title>
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
     <style id="dynamicThemeStyle">
         :root { --ui-primary: #f43f5e; --ui-secondary: #f43f5e; --ui-bg: #09090b; --ui-panel: #141418; --ui-text: #f1f5f9; }
@@ -19,9 +19,9 @@
     <div class="app-shell">
         <aside id="sidebar" class="ui-sidebar">
             <div class="brand-box">
-                <div class="brand-logo" id="brandLogoBox"><span>POS</span></div>
+                <div class="brand-logo" id="brandLogoBox"><span>AF</span></div>
                 <div class="brand-meta">
-                    <strong id="brandName">TIENDA DE ROPA</strong>
+                    <strong id="brandName">AF SYSTEM</strong>
                     <small id="brandLema">Panel Admin</small>
                 </div>
                 <button class="icon-btn mobile-only" id="btnCloseSidebar">&times;</button>
@@ -39,6 +39,7 @@
                     </div>
                 </div>
                 <a href="logout.html" class="ui-btn danger sm full" id="btnLogout">Cerrar sesión</a>
+                <div class="mono" style="text-align:center;font-size:10px;color:var(--ui-muted);letter-spacing:0.14em;margin-top:6px;opacity:0.75;">AF SYSTEM</div>
             </div>
         </aside>
         <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
@@ -123,6 +124,12 @@
     <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
     <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script>
+        // Fallback CDN: algunos despliegues o redes bloquean jsDelivr.
+        if (!window.supabase || typeof window.supabase.createClient !== 'function') {
+            document.write('<script src="https://unpkg.com/@supabase/supabase-js@2"><\/script>');
+        }
+    </script>
     <script src="assets/js/supabase-config.js"></script>
     <script src="assets/js/crypto-vault.js"></script>
     <script src="assets/js/ia-engine.js"></script>
@@ -144,11 +151,11 @@
             const ui = boot.ui || {};
             const u = boot.user || {};
 
-            document.title = `${ui.nombre_bodega || 'TIENDA'} // Panel Admin`;
+            document.title = `${ui.nombre_bodega || 'AF SYSTEM'} // AF SYSTEM`;
             document.documentElement.setAttribute('data-theme', ui.modo_tema || 'dark');
             document.documentElement.setAttribute('data-density', ui.densidad_ui || 'normal');
             document.body.setAttribute('data-pattern', ui.patron_fondo || 'cuadricula');
-            document.getElementById('brandName').textContent = ui.nombre_bodega || 'TIENDA DE ROPA';
+            document.getElementById('brandName').textContent = ui.nombre_bodega || 'AF SYSTEM';
             document.getElementById('aiDrawerTitle').textContent = ui.ia_config?.nombre_ia || 'Asistente de Moda';
             if (ui.logo_url) document.getElementById('brandLogoBox').innerHTML = `<img src="${esc(ui.logo_url)}" alt="Logo">`;
 

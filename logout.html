@@ -11,11 +11,17 @@
     <style>
         :root { --ui-primary: #f43f5e; --ui-secondary: #a855f7; --ui-bg: #09090b; --ui-panel: #141418; --ui-text: #f1f5f9; }
     </style>
-    <title>Cerrando sesión...</title>
+    <title>Cerrando sesión // AF SYSTEM</title>
 </head>
 <body class="login-body">
     <div class="mono" style="color:var(--ui-muted);">Cerrando sesión segura...</div>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script>
+        // Fallback CDN: algunos despliegues o redes bloquean jsDelivr.
+        if (!window.supabase || typeof window.supabase.createClient !== 'function') {
+            document.write('<script src="https://unpkg.com/@supabase/supabase-js@2"><\/script>');
+        }
+    </script>
     <script src="assets/js/supabase-config.js"></script>
     <script src="assets/js/crypto-vault.js"></script>
     <script src="assets/js/ia-engine.js"></script>

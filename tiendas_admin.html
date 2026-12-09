@@ -8,7 +8,7 @@
     <link rel="stylesheet" href="./style.css">
     <link rel="icon" type="image/svg+xml" href="assets/img/favicon-pos.svg">
     <link rel="manifest" href="manifest.json">
-    <title>Tiendas // Administrador</title>
+    <title>Tiendas // AF SYSTEM</title>
     <style>
         :root { --ui-primary: #f43f5e; --ui-secondary: #f43f5e; --ui-bg: #09090b; --ui-panel: #141418; --ui-text: #f1f5f9; }
     </style>
@@ -19,6 +19,7 @@
             <div class="stores-hero-top">
                 <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
                     <h1 style="font-size:22px;margin:0;">Tiendas</h1>
+                    <span class="e2ee-top-badge">AF SYSTEM</span>
                 </div>
                 <div class="toolbar-group" style="align-items:center;">
                     <button type="button" class="ui-btn primary" id="btnNewStore"></button>
@@ -79,6 +80,12 @@
     <div id="toastContainer" class="toast-container"></div>
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script>
+        // Fallback CDN: algunos despliegues o redes bloquean jsDelivr.
+        if (!window.supabase || typeof window.supabase.createClient !== 'function') {
+            document.write('<script src="https://unpkg.com/@supabase/supabase-js@2"><\/script>');
+        }
+    </script>
     <script src="assets/js/supabase-config.js"></script>
     <script src="assets/js/crypto-vault.js"></script>
     <script src="assets/js/ia-engine.js"></script>
@@ -89,7 +96,7 @@
     <script src="assets/js/camera-optimizer.js"></script>
     <script>
         (async () => {
-            if (window.CloudEngine.isCloudMode()) await window.CloudEngine.syncSupabaseSession('admin');
+            if (window.CloudEngine.isCloudMode()) { try { await window.CloudEngine.syncSupabaseSession('admin'); } catch (ex) { document.getElementById('storesGrid').innerHTML = `<div class="ui-card" style="grid-column:1 / -1;text-align:center;padding:28px;"><div class="ui-alert danger" style="margin-bottom:12px;">${window.AppAPI.esc(ex.message || 'Error de acceso')}</div><a href="login_admin.html" class="ui-btn primary sm">Volver al inicio</a></div>`; return; } }
             const sess = window.CloudEngine.getSession();
             if (!sess?.user || sess.portal !== 'admin') { location.href = 'login_admin.html'; return; }
             window.APP_BOOT = { portal: 'admin', csrf: 'e2ee', user: sess.user, ui: {} };

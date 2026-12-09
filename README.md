@@ -1,4 +1,4 @@
-# TIENDA DE ROPA POS
+# AF SYSTEM
 
 Aplicación web conectada directamente a Supabase. No incluye modo demo ni cuentas de muestra.
 

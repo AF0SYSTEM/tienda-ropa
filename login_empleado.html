@@ -11,13 +11,13 @@
     <style>
         :root { --ui-primary: #f43f5e; --ui-secondary: #f43f5e; --ui-bg: #09090b; --ui-panel: #141418; --ui-text: #f1f5f9; }
     </style>
-    <title>Vendedor // TIENDA DE ROPA POS</title>
+    <title>Vendedor // AF SYSTEM</title>
 </head>
 <body data-pattern="cuadricula" class="login-body">
     <div class="login-shell view-anim">
         <div class="ui-card login-card">
             <div class="login-header">
-                <h1>TIENDA DE ROPA // POS</h1>
+                <h1>AF SYSTEM</h1>
                 <p>Vendedor</p>
             </div>
 
@@ -30,16 +30,18 @@
                     <span>Continuar con Google</span>
                 </button>
             </div>
-
-            <div style="margin-top:10px;text-align:center;">
-                <a href="login_admin.html" style="font-size:12px;color:var(--ui-muted);text-decoration:none;">Ir a Administrador →</a>
-            </div>
         </div>
     </div>
 
     <div id="toastContainer" class="toast-container"></div>
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script>
+        // Fallback CDN: algunos despliegues o redes bloquean jsDelivr.
+        if (!window.supabase || typeof window.supabase.createClient !== 'function') {
+            document.write('<script src="https://unpkg.com/@supabase/supabase-js@2"><\/script>');
+        }
+    </script>
     <script src="assets/js/supabase-config.js"></script>
     <script src="assets/js/crypto-vault.js"></script>
     <script src="assets/js/ia-engine.js"></script>
@@ -54,15 +56,24 @@
             const showErr = (m) => { errBox.textContent = m; errBox.style.display = 'block'; okBox.style.display = 'none'; };
             const showOk = (m) => { okBox.textContent = m; okBox.style.display = 'block'; errBox.style.display = 'none'; };
 
-            const isCloud = window.CloudEngine.isCloudMode();
-            if (!isCloud) {
-                showErr('No se pudo conectar con Supabase. Comprueba tu conexión a Internet y vuelve a cargar la página.');
+            const configOk = Boolean(window.RopaConfig && window.RopaConfig.isCloudConfigured());
+            const sdkOk = Boolean(window.supabase && typeof window.supabase.createClient === 'function');
+            let isCloud = false;
+            try { isCloud = Boolean(window.CloudEngine && window.CloudEngine.isCloudMode()); } catch (_) {}
+
+            if (!configOk || !sdkOk || !isCloud) {
+                const message = !configOk
+                    ? 'No se cargó la configuración de Supabase. Publica la carpeta assets/js completa, especialmente supabase-config.js.'
+                    : (!sdkOk
+                        ? 'No se pudo cargar el SDK de Supabase. Comprueba que tu hosting o red permita jsDelivr y unpkg.'
+                        : 'No se pudo inicializar el cliente de Supabase. Revisa la URL y la publishable key en assets/js/supabase-config.js.');
+                showErr(message);
                 document.getElementById('btnGoogleOAuth').disabled = true;
             }
 
             (async () => {
                 if (!isCloud) return;
-                await window.CloudEngine.syncSupabaseSession(PORTAL);
+                try { await window.CloudEngine.syncSupabaseSession(PORTAL); } catch (ex) { showErr(ex.message); return; }
                 const s = window.CloudEngine.getSession();
                 if (s?.user && s.portal === PORTAL) {
                     location.href = PORTAL === 'admin'

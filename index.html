@@ -11,7 +11,7 @@
     <style>
         :root { --ui-primary: #f43f5e; --ui-secondary: #f43f5e; --ui-bg: #09090b; --ui-panel: #141418; --ui-text: #f1f5f9; }
     </style>
-    <title>TIENDA DE ROPA // POS Cifrado</title>
+    <title>AF SYSTEM</title>
 </head>
 <body data-pattern="cuadricula" class="login-body">
     <div class="login-shell view-anim">
@@ -20,7 +20,7 @@
                 <span class="e2ee-top-badge">🔒 AES-256-GCM · E2EE</span>
             </div>
             <div class="login-header">
-                <h1>TIENDA DE ROPA // POS</h1>
+                <h1>AF SYSTEM</h1>
                 <p>Elige tu acceso</p>
             </div>
             <div style="display:grid;gap:12px;margin-top:8px;">
@@ -30,6 +30,12 @@
         </div>
     </div>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script>
+        // Fallback CDN: algunos despliegues o redes bloquean jsDelivr.
+        if (!window.supabase || typeof window.supabase.createClient !== 'function') {
+            document.write('<script src="https://unpkg.com/@supabase/supabase-js@2"><\/script>');
+        }
+    </script>
     <script src="assets/js/supabase-config.js"></script>
     <script src="assets/js/crypto-vault.js"></script>
     <script src="assets/js/ia-engine.js"></script>
@@ -38,7 +44,7 @@
     <script src="assets/js/api.js"></script>
     <script>
         (async () => {
-            if (window.CloudEngine.isCloudMode()) await window.CloudEngine.syncSupabaseSession();
+            if (window.CloudEngine.isCloudMode()) { try { await window.CloudEngine.syncSupabaseSession(); } catch (_) {} }
             const s = window.CloudEngine.getSession();
             if (s?.user) {
                 if (s.portal === 'admin') location.href = s.tiendaId ? 'index_admin.html' : 'tiendas_admin.html';

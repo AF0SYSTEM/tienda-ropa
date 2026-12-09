@@ -5,7 +5,7 @@ self.addEventListener('message', (event) => {
     const data = event.data || {};
     if (data.type === 'SHOW_LOCAL_NOTIF' && data.payload) {
         const p = data.payload;
-        self.registration.showNotification(p.titulo || 'Tienda de Ropa POS', {
+        self.registration.showNotification(p.titulo || 'AF SYSTEM', {
             body: p.mensaje || '',
             icon: './assets/img/favicon-pos.svg',
             badge: './assets/img/favicon-pos.svg',
