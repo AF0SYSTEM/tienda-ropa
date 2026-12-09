@@ -264,9 +264,9 @@
                         ${store?.codigo_acceso ? `<div class="store-code-banner" style="margin-bottom:12px;"><div><small style="color:var(--ui-muted);display:block;font-size:11px;">ID especial</small><strong class="mono" style="font-size:16px;color:var(--ui-primary);">${esc(store.codigo_acceso)}</strong></div><button type="button" class="ui-btn ghost xs" id="btnCopyModalCode">Copiar ID</button></div>` : ''}
                         <div class="form-grid">
                             <div class="form-group"><label>Nombre de la tienda *</label><input type="text" id="stNombre" class="ui-input" value="${esc(store?.nombre || '')}" placeholder="Ej: Boutique Centro" required></div>
-                            <div class="form-group"><label>RUC (cifrado E2EE)</label><input type="text" id="stRuc" class="ui-input mono" value="${esc(store?.ruc || '')}"></div>
-                            <div class="form-group"><label>Teléfono (cifrado E2EE)</label><input type="tel" id="stTel" class="ui-input mono" value="${esc(store?.telefono || '')}"></div>
-                            <div class="form-group"><label>Dirección (cifrada E2EE)</label><input type="text" id="stDir" class="ui-input" value="${esc(store?.direccion || '')}"></div>
+                            <div class="form-group"><label>RUC</label><input type="text" id="stRuc" class="ui-input mono" value="${esc(store?.ruc || '')}"></div>
+                            <div class="form-group"><label>Teléfono</label><input type="tel" id="stTel" class="ui-input mono" value="${esc(store?.telefono || '')}"></div>
+                            <div class="form-group"><label>Dirección</label><input type="text" id="stDir" class="ui-input" value="${esc(store?.direccion || '')}"></div>
                             <div class="form-group"><label>Moneda de la tienda</label>
                                 <select id="stMoneda" class="ui-select">
                                     ${[['PEN','S/ — Soles (PEN)'],['USD','$ — Dólares (USD)'],['EUR','€ — Euros (EUR)'],['CLP','CLP$ — Pesos Chilenos (CLP)'],['MXN','MX$ — Pesos Mexicanos (MXN)'],['COP','COP$ — Pesos Colombianos (COP)'],['ARS','ARS$ — Pesos Argentinos (ARS)'],['BOB','Bs — Bolivianos (BOB)'],['BRL','R$ — Reales (BRL)'],['GBP','£ — Libras (GBP)']].map(([c,l]) => `<option value="${c}" ${(store?.moneda || 'PEN') === c ? 'selected' : ''}>${l}</option>`).join('')}
@@ -297,7 +297,7 @@
                         try {
                             if (store) await put('api/tiendas.php', payload);
                             else await post('api/tiendas.php', payload);
-                            toast(store ? 'Tienda actualizada.' : 'Tienda creada con cifrado E2EE.', 'success');
+                            toast(store ? 'Tienda actualizada.' : 'Tienda creada correctamente.', 'success');
                             closeModal(); await loadStores();
                         } catch (err) { toast(err.message, 'error'); }
                     });
@@ -325,7 +325,7 @@
                                         <span class="store-usage-dot ${s.en_uso ? 'active' : 'idle'}"></span>
                                         <h3 style="font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:0;">${esc(s.nombre)}</h3>
                                     </div>
-                                    <div style="font-size:11px;color:var(--ui-muted);margin-top:2px;">${esc(s.simbolo_moneda || 'S/')} (${esc(s.moneda || 'PEN')}) · 🔒 E2EE</div>
+                                    <div style="font-size:11px;color:var(--ui-muted);margin-top:2px;">${esc(s.simbolo_moneda || 'S/')} (${esc(s.moneda || 'PEN')})</div>
                                 </div>
                                 ${s.suspendida ? '<span class="badge danger">Suspendida</span>' : ''}
                             </div>
