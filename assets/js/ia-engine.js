@@ -157,7 +157,7 @@ window.IAEngine = (() => {
         // 2. Permissions & limits
         if (contains(qCore, ['permiso', 'permisos', 'limite', 'limites', 'restriccion', 'que puedo hacer', 'que no puedo hacer', 'como vendedor', 'siendo vendedor', 'mi rol', 'puedo ver ganancias']) && !contains(qCore, ['quien vendio', 'en linea'])) {
             if (isAdmin) {
-                return done(`Eres **Administrador**, tienes **control total** sin límites: ves ganancias y costos, editas prendas y stock, cambias moneda o QR de Yape, gestionas el **cifrado AES-256-GCM**, apruebas solicitudes de vendedores y ves todos los reportes.`, ['¿Cómo vamos hoy?', '¿Cuál es el ID de la tienda?']);
+                return done(`Eres **Administrador**, tienes **control total** sin límites: ves ganancias y costos, editas prendas y stock, cambias moneda o QR de Yape, apruebas solicitudes de vendedores y ves todos los reportes.`, ['¿Cómo vamos hoy?', '¿Cuál es el ID de la tienda?']);
             }
             const perms = user?.permisos || {};
             const map = { ventas: 'Vender y cobrar', caja: 'Caja del día', clientes_credito: 'Fiados y abonos', productos: 'Prendas', inventario: 'Ver Stock', categorias: 'Categorías' };
@@ -167,7 +167,7 @@ window.IAEngine = (() => {
 
         // 3. Encryption / Security info
         if (contains(qCore, ['cifrado', 'encriptado', 'seguridad', 'es seguro', 'aes', 'robar datos', 'hackear'])) {
-            return done(`Tus datos sensibles (clientes, teléfonos, DNI, RUC, direcciones y notas) se cifran en tu navegador con **AES-256-GCM** y **PBKDF2 (250,000 iteraciones)** antes de salir a internet, igual que los chats cifrados. En **Opciones → Seguridad (E2EE)** puedes poner tu clave maestra personal y probarlo en vivo.`);
+            return done(`La seguridad ya viene integrada de forma automática en toda la app: conexión cifrada HTTPS/TLS, inicio de sesión con Google OAuth, aislamiento por tienda en servidor (RLS) y cifrado automático **AES-256-GCM** en segundo plano para datos sensibles (clientes, teléfonos, DNI, RUC y direcciones).`);
         }
 
         // 4. Identity / Store / ID
@@ -399,7 +399,7 @@ window.IAEngine = (() => {
         }
 
         return done(pick([
-            `Hmm, no te capté del todo esa, **${apodo}** 😅. Pregúntame por **ventas, tallas, permisos, cifrado E2EE, combinaciones de ropa, caja o fiados**.`,
+            `Hmm, no te capté del todo esa, **${apodo}** 😅. Pregúntame por **ventas, tallas, permisos, combinaciones de ropa, caja o fiados**.`,
             `Me perdí un poquito jaja 😅. Dime directo si buscas un dato de **${tiendaNombre}** o ayuda con ropa.`
         ], recentBot), isAdmin ? ['¿Cómo vamos hoy?', '¿Qué combina con negro?'] : ['¿Qué permisos tengo?', '¿Cómo vamos hoy?']);
     }

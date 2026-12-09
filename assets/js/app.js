@@ -18,9 +18,20 @@ window.initRopaApp = () => {
     };
 
     const THEME_MODES = {
-        dark: { modo_tema: 'dark', color_fondo: '#09090b', color_texto: '#fafafa' },
-        light: { modo_tema: 'light', color_fondo: '#f8fafc', color_texto: '#0f172a' }
+        dark: { modo_tema: 'dark', color_fondo: '#09090b', color_panel: '#141418', color_texto: '#f1f5f9' },
+        light: { modo_tema: 'light', color_fondo: '#f8fafc', color_panel: '#ffffff', color_texto: '#0f172a' }
     };
+
+    const THEME_PRESETS = [
+        { id: 'carmesi',   nombre: 'Carmesí Dark',   modo_tema: 'dark',  color_primario: '#f43f5e', color_fondo: '#09090b', color_panel: '#141418', color_texto: '#f1f5f9' },
+        { id: 'zafiro',    nombre: 'Zafiro Pro',     modo_tema: 'dark',  color_primario: '#3b82f6', color_fondo: '#090d16', color_panel: '#111827', color_texto: '#f1f5f9' },
+        { id: 'esmeralda', nombre: 'Esmeralda POS',  modo_tema: 'dark',  color_primario: '#10b981', color_fondo: '#07110e', color_panel: '#0f1d18', color_texto: '#ecfdf5' },
+        { id: 'violeta',   nombre: 'Violeta Neon',   modo_tema: 'dark',  color_primario: '#a855f7', color_fondo: '#0b0814', color_panel: '#161126', color_texto: '#f5f3ff' },
+        { id: 'ambar',     nombre: 'Ámbar Boutique', modo_tema: 'dark',  color_primario: '#f59e0b', color_fondo: '#100d08', color_panel: '#1b160e', color_texto: '#fef3c7' },
+        { id: 'grafito',   nombre: 'Grafito Minimal',modo_tema: 'dark',  color_primario: '#e4e4e7', color_fondo: '#09090b', color_panel: '#18181b', color_texto: '#fafafa' },
+        { id: 'claro',     nombre: 'Blanco Minimal', modo_tema: 'light', color_primario: '#e11d48', color_fondo: '#f8fafc', color_panel: '#ffffff', color_texto: '#0f172a' },
+        { id: 'azul_claro',nombre: 'Azul Claro',     modo_tema: 'light', color_primario: '#2563eb', color_fondo: '#f1f5f9', color_panel: '#ffffff', color_texto: '#0f172a' }
+    ];
 
     const CLOTHING_SIZES = ['Única', 'XS', 'S', 'M', 'L', 'XL', 'XXL', '26', '28', '30', '32', '34', '36', '38', '40', '42', '44'];
     const CURRENCIES = [
@@ -2914,23 +2925,59 @@ window.initRopaApp = () => {
                 <button type="button" class="tab-btn" data-opt-tab="notificaciones">${ico('alert', 15)} Notificaciones</button>
                 <button type="button" class="tab-btn" data-opt-tab="integraciones">${ico('sliders', 15)} Asistente IA</button>
                 <button type="button" class="tab-btn" data-opt-tab="historial">${ico('trash', 15)} Historial y Limpieza</button>
-                <button type="button" class="tab-btn" data-opt-tab="seguridad">${ico('shield', 15)} Seguridad E2EE</button>
                 <button type="button" class="tab-btn" data-opt-tab="avanzado">${ico('sliders', 15)} Avanzado</button>
             </div>
 
             <form id="formPersonalizacion">
                 <div id="optTabBasico" style="display:flex;flex-direction:column;gap:16px;">
                     <div class="ui-card">
-                        <div class="card-head"><h3>${ico('personalizacion', 16)} COLORES PRINCIPALES</h3></div>
-                        <div class="form-grid">
-                            <div class="form-group">
-                                <label>Color de todos los botones</label>
-                                <input type="color" id="uiC1" class="ui-input" value="${esc(c.color_primario || '#f43f5e')}" style="height:48px;padding:4px;">
-                            </div>
-                            <div class="form-group">
-                                <label>Color de los paneles</label>
-                                <input type="color" id="uiPanel" class="ui-input" value="${esc(c.color_panel || '#141418')}" style="height:48px;padding:4px;">
-                            </div>
+                        <div class="card-head">
+                            <h3>${ico('personalizacion', 16)} ASPECTO Y TEMAS</h3>
+                            <button type="button" class="ui-btn ghost xs" id="btnResetTheme">${ico('refresh', 13)} Restaurar predeterminado</button>
+                        </div>
+
+                        <div class="ui-section-label mono">Temas rápidos</div>
+                        <div class="theme-presets-grid" id="themePresetsGrid">
+                            ${THEME_PRESETS.map(p => `
+                                <button type="button" class="theme-preset-card" data-preset="${esc(p.id)}">
+                                    <div class="theme-preset-preview" style="background:${p.color_fondo};">
+                                        <span class="theme-preset-bar" style="background:${p.color_panel};border:1px solid rgba(148,163,184,0.28);"></span>
+                                        <div class="theme-preset-dots">
+                                            <span style="background:${p.color_primario};"></span>
+                                            <span style="background:${p.color_panel};"></span>
+                                        </div>
+                                    </div>
+                                    <div class="theme-preset-meta">
+                                        <strong>${esc(p.nombre)}</strong>
+                                        <small class="mono">${p.modo_tema === 'light' ? 'Claro' : 'Oscuro'}</small>
+                                    </div>
+                                </button>
+                            `).join('')}
+                        </div>
+
+                        <div class="ui-section-label mono">Ajuste manual de colores</div>
+                        <div class="color-picker-grid">
+                            <label class="color-picker-tile">
+                                <input type="color" id="uiC1" value="${esc(c.color_primario || '#f43f5e')}">
+                                <div class="color-picker-meta">
+                                    <span>Color de botones</span>
+                                    <code class="mono" id="hexC1">${esc((c.color_primario || '#f43f5e').toUpperCase())}</code>
+                                </div>
+                            </label>
+                            <label class="color-picker-tile">
+                                <input type="color" id="uiPanel" value="${esc(c.color_panel || '#141418')}">
+                                <div class="color-picker-meta">
+                                    <span>Color de paneles</span>
+                                    <code class="mono" id="hexPanel">${esc((c.color_panel || '#141418').toUpperCase())}</code>
+                                </div>
+                            </label>
+                            <label class="color-picker-tile">
+                                <input type="color" id="uiFondo" value="${esc(c.color_fondo || '#09090b')}">
+                                <div class="color-picker-meta">
+                                    <span>Fondo general</span>
+                                    <code class="mono" id="hexFondo">${esc((c.color_fondo || '#09090b').toUpperCase())}</code>
+                                </div>
+                            </label>
                         </div>
                     </div>
 
@@ -3095,30 +3142,6 @@ window.initRopaApp = () => {
                         </div>
                     </div>
                 </div>
-
-                <div id="optTabSeguridad" style="display:none;flex-direction:column;gap:16px;">
-                    <div class="ui-card">
-                        <div class="card-head">
-                            <h3>${ico('shield', 16)} Cifrado de Extremo a Extremo (AES-256-GCM)</h3>
-                            <span class="badge ok" id="e2eeBadgeStatus">ACTIVO</span>
-                        </div>
-                        <div class="e2ee-grid mono" id="e2eeInfoGrid" style="font-size:12px;margin-bottom:14px;"></div>
-
-                        <div style="border-top:1px solid var(--ui-border);padding-top:14px;margin-top:8px;">
-                            <strong style="font-size:13.5px;display:block;margin-bottom:6px;">Clave Maestra Zero-Knowledge (opcional, estilo WhatsApp)</strong>
-                            <p style="font-size:12px;color:var(--ui-muted);margin:0 0 10px;">
-                                Tus datos sensibles (clientes fiados, teléfonos, DNI, RUC, direcciones y notas) ya se cifran en tu navegador con <strong>AES-256-GCM</strong> antes de guardarse. Si defines una clave maestra personal, se derivará con <strong>PBKDF2-SHA256 (250,000 iteraciones)</strong> y nadie sin tu clave podrá leer esos campos.
-                            </p>
-                            <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                                <input type="password" id="e2eeMasterPass" class="ui-input mono" placeholder="Nueva clave maestra (mín. 6 caracteres)" style="flex:1;min-width:210px;">
-                                <button type="button" class="ui-btn primary sm" id="btnSetE2eePass">${ico('shield', 14)} Activar clave maestra</button>
-                                <button type="button" class="ui-btn ghost sm" id="btnTestE2ee">${ico('check', 14)} Probar cifrado en vivo</button>
-                            </div>
-                            <div id="e2eeTestOut" class="mono" style="display:none;margin-top:10px;padding:10px;border-radius:10px;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.35);font-size:11.5px;word-break:break-all;"></div>
-                        </div>
-                    </div>
-
-                </div>
             </form>
         `;
 
@@ -3137,32 +3160,8 @@ window.initRopaApp = () => {
                 if (histTabEl) histTabEl.style.display = tab === 'historial' ? 'flex' : 'none';
                 const solTabEl = document.getElementById('optTabSolicitudes');
                 if (solTabEl) solTabEl.style.display = tab === 'solicitudes' ? 'flex' : 'none';
-                const secTabEl = document.getElementById('optTabSeguridad');
-                if (secTabEl) secTabEl.style.display = tab === 'seguridad' ? 'flex' : 'none';
                 if (tab === 'solicitudes') loadOptSolicitudes();
-                if (tab === 'seguridad') loadOptSeguridad();
             });
-        });
-
-        const loadOptSeguridad = async () => {
-            const grid = document.getElementById('e2eeInfoGrid');
-            if (!grid || !window.CryptoVault) return;
-            const st = await window.CryptoVault.getStatus(boot.tiendaId);
-            grid.innerHTML = `
-                <div class="e2ee-pill"><span>Algoritmo</span><strong>${esc(st.algorithm)}</strong></div>
-                <div class="e2ee-pill"><span>Derivación</span><strong>${esc(st.kdf)}</strong></div>
-                <div class="e2ee-pill"><span>IV Aleatorio</span><strong>${st.ivBits} bits por campo</strong></div>
-                <div class="e2ee-pill"><span>Modo Bóveda</span><strong>${st.mode === 'passphrase' ? 'Clave Maestra Zero-Knowledge' : 'Clave Automática 256-bit'}</strong></div>
-            `;
-        };
-        document.getElementById('btnSetE2eePass')?.addEventListener('click', async () => {
-            const pass = document.getElementById('e2eeMasterPass')?.value || '';
-            try {
-                await window.CloudEngine.reencryptStoreData(boot.tiendaId, pass);
-                document.getElementById('e2eeMasterPass').value = '';
-                toast('Clave maestra AES-256-GCM activada.', 'success');
-                loadOptSeguridad();
-            } catch (err) { toast(err.message, 'error'); }
         });
         document.getElementById('btnTestE2ee')?.addEventListener('click', async () => {
             const out = document.getElementById('e2eeTestOut');
@@ -3362,33 +3361,86 @@ window.initRopaApp = () => {
             e.target.style.display = 'none';
         });
 
-        const collect = () => ({
-            nombre_bodega: document.getElementById('uiNombre').value.trim(),
-            ruc: document.getElementById('uiRuc').value.trim(),
-            telefono: document.getElementById('uiTel').value.trim(),
-            direccion: document.getElementById('uiDir').value.trim(),
-            lema: document.getElementById('uiLema').value.trim(),
-            moneda: document.getElementById('uiMonedaSelect')?.value || 'PEN',
-            simbolo_moneda: currencySymbolOf(document.getElementById('uiMonedaSelect')?.value || 'PEN'),
-            modo_tema: document.getElementById('uiTema').value,
-            densidad_ui: document.getElementById('uiDensidad').value,
-            color_primario: document.getElementById('uiC1').value,
-            color_secundario: document.getElementById('uiC1').value,
-            color_fondo: state.ui.color_fondo || (document.getElementById('uiTema').value === 'light' ? THEME_MODES.light.color_fondo : THEME_MODES.dark.color_fondo),
-            color_panel: document.getElementById('uiPanel').value,
-            color_texto: state.ui.color_texto || (document.getElementById('uiTema').value === 'light' ? THEME_MODES.light.color_texto : THEME_MODES.dark.color_texto),
-            alerta_vencimiento_dias: Number(document.getElementById('uiDiasVenc').value || 30),
-            logo_base64: logoBase64,
-            yape_qr_base64: yapeQrBase64,
-            remove_yape_qr: removeYapeQr
-        });
+        const syncColorReadouts = () => {
+            const c1 = (document.getElementById('uiC1')?.value || '#f43f5e').toLowerCase();
+            const pan = (document.getElementById('uiPanel')?.value || '#141418').toLowerCase();
+            const bg = (document.getElementById('uiFondo')?.value || '#09090b').toLowerCase();
+            const mode = document.getElementById('uiTema')?.value || 'dark';
+            const h1 = document.getElementById('hexC1');
+            const hp = document.getElementById('hexPanel');
+            const hb = document.getElementById('hexFondo');
+            if (h1) h1.textContent = c1.toUpperCase();
+            if (hp) hp.textContent = pan.toUpperCase();
+            if (hb) hb.textContent = bg.toUpperCase();
+            container.querySelectorAll('.theme-preset-card').forEach(card => {
+                const pr = THEME_PRESETS.find(x => x.id === card.dataset.preset);
+                const isMatch = pr && pr.modo_tema === mode
+                    && pr.color_primario.toLowerCase() === c1
+                    && pr.color_panel.toLowerCase() === pan
+                    && pr.color_fondo.toLowerCase() === bg;
+                card.classList.toggle('active', Boolean(isMatch));
+            });
+        };
+
+        const collect = () => {
+            const mode = document.getElementById('uiTema').value;
+            const fallbackMode = mode === 'light' ? THEME_MODES.light : THEME_MODES.dark;
+            return {
+                nombre_bodega: document.getElementById('uiNombre').value.trim(),
+                ruc: document.getElementById('uiRuc').value.trim(),
+                telefono: document.getElementById('uiTel').value.trim(),
+                direccion: document.getElementById('uiDir').value.trim(),
+                lema: document.getElementById('uiLema').value.trim(),
+                moneda: document.getElementById('uiMonedaSelect')?.value || 'PEN',
+                simbolo_moneda: currencySymbolOf(document.getElementById('uiMonedaSelect')?.value || 'PEN'),
+                modo_tema: mode,
+                densidad_ui: document.getElementById('uiDensidad').value,
+                color_primario: document.getElementById('uiC1').value,
+                color_secundario: document.getElementById('uiC1').value,
+                color_fondo: document.getElementById('uiFondo')?.value || fallbackMode.color_fondo,
+                color_panel: document.getElementById('uiPanel').value,
+                color_texto: state.ui.color_texto || fallbackMode.color_texto,
+                alerta_vencimiento_dias: Number(document.getElementById('uiDiasVenc').value || 30),
+                logo_base64: logoBase64,
+                yape_qr_base64: yapeQrBase64,
+                remove_yape_qr: removeYapeQr
+            };
+        };
+
+        const applyPreset = (preset) => {
+            if (!preset) return;
+            document.getElementById('uiTema').value = preset.modo_tema;
+            document.getElementById('uiC1').value = preset.color_primario;
+            document.getElementById('uiPanel').value = preset.color_panel;
+            const bgInp = document.getElementById('uiFondo');
+            if (bgInp) bgInp.value = preset.color_fondo;
+            state.ui = { ...state.ui, ...preset };
+            syncColorReadouts();
+            applyTheme(collect());
+        };
 
         const applyMode = (mode) => {
             const selected = mode === 'light' ? THEME_MODES.light : THEME_MODES.dark;
             document.getElementById('uiTema').value = selected.modo_tema;
+            document.getElementById('uiPanel').value = selected.color_panel;
+            const bgInp = document.getElementById('uiFondo');
+            if (bgInp) bgInp.value = selected.color_fondo;
             state.ui = { ...state.ui, ...selected };
+            syncColorReadouts();
             applyTheme(collect());
         };
+
+        container.querySelectorAll('.theme-preset-card').forEach(card => {
+            card.addEventListener('click', () => {
+                const pr = THEME_PRESETS.find(x => x.id === card.dataset.preset);
+                if (pr) applyPreset(pr);
+            });
+        });
+
+        document.getElementById('btnResetTheme')?.addEventListener('click', () => {
+            applyPreset(THEME_PRESETS[0]);
+            toast('Tema predeterminado aplicado. Pulsa Guardar para conservarlo.', 'info');
+        });
 
         const monSel1 = document.getElementById('uiMonedaSelect');
         const monSel2 = document.getElementById('uiMonedaAdv');
@@ -3408,12 +3460,17 @@ window.initRopaApp = () => {
             window.BodegaV12?.replayTutorial?.();
         });
 
-        ['uiDensidad', 'uiC1', 'uiPanel', 'uiNombre'].forEach(id => {
+        ['uiDensidad', 'uiC1', 'uiPanel', 'uiFondo', 'uiNombre'].forEach(id => {
             const el = document.getElementById(id);
-            el?.addEventListener('input', () => applyTheme(collect()));
-            el?.addEventListener('change', () => applyTheme(collect()));
+            const onUpdate = () => {
+                syncColorReadouts();
+                applyTheme(collect());
+            };
+            el?.addEventListener('input', onUpdate);
+            el?.addEventListener('change', onUpdate);
         });
         document.getElementById('uiTema')?.addEventListener('change', (e) => applyMode(e.target.value));
+        syncColorReadouts();
 
         document.getElementById('formPersonalizacion').addEventListener('submit', async (e) => {
             e.preventDefault();
@@ -3806,6 +3863,7 @@ window.initRopaApp = () => {
         }
     });
 
+    applyTheme(state.ui);
     mountStaticIcons();
     refreshCajaBadge();
     navigate(state.module);

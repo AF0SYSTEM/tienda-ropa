@@ -670,10 +670,6 @@ window.initRopaV12 = () => {
             title: 'Historial y Limpieza',
             desc: 'Borra selectivamente historiales antiguos (ventas, kardex, cierres, auditoría) confirmando con tu clave.'
         },
-        opt_seguridad: {
-            title: 'Seguridad y Cifrado E2EE',
-            desc: 'Verifica el cifrado AES-256-GCM en vivo, configura tu clave maestra estilo WhatsApp y vincula tu base Supabase + Google Auth.'
-        },
         opt_avanzado: {
             title: 'Opciones Avanzadas',
             desc: 'Edita datos fiscales para boletas (RUC, dirección, lema), densidad de interfaz y logotipo interno de la tienda.'
