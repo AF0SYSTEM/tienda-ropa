@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="./style.css">
+    <link rel="stylesheet" href="./style.css?v=20261209c">
     <link rel="icon" type="image/svg+xml" href="assets/img/favicon-pos.svg">
     <link rel="manifest" href="manifest.json">
     <title>AF SYSTEM // Panel Admin</title>
@@ -26,8 +26,12 @@
                 </div>
                 <button class="icon-btn mobile-only" id="btnCloseSidebar">&times;</button>
             </div>
-            <div style="padding:10px 12px 2px;">
+            <div style="padding:10px 12px 2px;display:flex;flex-direction:column;gap:6px;">
                 <a href="tiendas_admin.html" class="ui-btn ghost sm full" id="btnSwitchStore">Cambiar de tienda</a>
+                <a href="tiendas_admin.html" id="sidebarLicPill" class="lic-sidebar-pill mono" title="Tiempo restante de licencia" style="display:none;">
+                    <span class="lic-dot"></span>
+                    <span id="sidebarLicText">Cargando licencia...</span>
+                </a>
             </div>
             <nav class="ui-nav" id="mainNav"></nav>
             <div class="sidebar-footer">
@@ -129,18 +133,18 @@
             document.write('<script src="https://unpkg.com/@supabase/supabase-js@2"><\/script>');
         }
     </script>
-    <script src="assets/js/supabase-config.js"></script>
-    <script src="assets/js/crypto-vault.js"></script>
-    <script src="assets/js/ia-engine.js"></script>
-    <script src="assets/js/cloud-engine.js"></script>
-    <script src="assets/js/pdf-export.js"></script>
-    <script src="assets/js/icons.js"></script>
-    <script src="assets/js/api.js"></script>
-    <script src="assets/js/camera-optimizer.js"></script>
-    <script src="assets/js/qr-engine.js"></script>
-    <script src="assets/js/phone-format.js"></script>
-    <script src="assets/js/app.js"></script>
-    <script src="assets/js/v12-features.js"></script>
+    <script src="assets/js/supabase-config.js?v=20261209c"></script>
+    <script src="assets/js/crypto-vault.js?v=20261209c"></script>
+    <script src="assets/js/ia-engine.js?v=20261209c"></script>
+    <script src="assets/js/cloud-engine.js?v=20261209c"></script>
+    <script src="assets/js/pdf-export.js?v=20261209c"></script>
+    <script src="assets/js/icons.js?v=20261209c"></script>
+    <script src="assets/js/api.js?v=20261209c"></script>
+    <script src="assets/js/camera-optimizer.js?v=20261209c"></script>
+    <script src="assets/js/qr-engine.js?v=20261209c"></script>
+    <script src="assets/js/phone-format.js?v=20261209c"></script>
+    <script src="assets/js/app.js?v=20261209c"></script>
+    <script src="assets/js/v12-features.js?v=20261209c"></script>
     <script>
         (async () => {
             const boot = await window.CloudEngine.bootPortal('admin');
@@ -197,6 +201,37 @@
             document.getElementById('mobileBottomNav').innerHTML =
                 mbnItems.map(x => `<button type="button" class="mbn-item" data-mbn="${esc(x.id)}"><span data-mbn-icon="${esc(x.id)}"></span><small>${esc(x.label)}</small></button>`).join('') +
                 `<button type="button" class="mbn-item" id="mbnOpenMenu"><span>${window.AppIcons.get('menu', 18)}</span><small>Menú</small></button>`;
+
+            // Mostrar días, horas y minutos restantes de licencia en tiempo real
+            let _licVenceIso = u.licencia_vence_en || boot.tienda?.licencia_vence_en || null;
+            const _drawSidebarLic = () => {
+                const pill = document.getElementById('sidebarLicPill');
+                const txt = document.getElementById('sidebarLicText');
+                if (!pill || !txt || !_licVenceIso) return;
+                const rem = window.CloudEngine.formatRemainingDHM(_licVenceIso);
+                pill.style.display = 'flex';
+                if (rem.totalSec <= 0) {
+                    location.href = 'tiendas_admin.html?lic_blocked=1';
+                    return;
+                }
+                txt.textContent = `Licencia: ${rem.shortText}`;
+                pill.title = `Quedan ${rem.longText}`;
+            };
+            const _syncSidebarLic = async () => {
+                try {
+                    const st = await window.AppAPI.get('api/licencias.php?action=estado');
+                    if (!st?.licencia_activa) {
+                        location.href = 'tiendas_admin.html?lic_blocked=1';
+                        return;
+                    }
+                    if (st.vence_en) _licVenceIso = st.vence_en;
+                    _drawSidebarLic();
+                } catch (_) {}
+            };
+            _drawSidebarLic();
+            _syncSidebarLic();
+            setInterval(_drawSidebarLic, 15000);
+            setInterval(_syncSidebarLic, 30000);
 
             window.initRopaV12();
             window.initRopaApp();

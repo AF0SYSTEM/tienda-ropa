@@ -6,7 +6,7 @@
     <title>Panel Proveedor // AF SYSTEM</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="./style.css">
+    <link rel="stylesheet" href="./style.css?v=20261209c">
     <link rel="icon" type="image/svg+xml" href="assets/img/favicon-pos.svg">
     <style>
         :root { --ui-primary: #f43f5e; --ui-secondary: #10b981; --ui-bg: #09090b; --ui-panel: #141418; --ui-text: #f1f5f9; }
@@ -142,11 +142,11 @@
             document.write('<script src="https://unpkg.com/@supabase/supabase-js@2"><\/script>');
         }
     </script>
-    <script src="assets/js/supabase-config.js"></script>
-    <script src="assets/js/crypto-vault.js"></script>
-    <script src="assets/js/cloud-engine.js"></script>
-    <script src="assets/js/icons.js"></script>
-    <script src="assets/js/api.js"></script>
+    <script src="assets/js/supabase-config.js?v=20261209c"></script>
+    <script src="assets/js/crypto-vault.js?v=20261209c"></script>
+    <script src="assets/js/cloud-engine.js?v=20261209c"></script>
+    <script src="assets/js/icons.js?v=20261209c"></script>
+    <script src="assets/js/api.js?v=20261209c"></script>
     <script>
         (() => {
             const { post, toast, esc, openModal, closeModal } = window.AppAPI;
@@ -204,7 +204,7 @@
                             <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
                                 <strong style="font-size:13.5px;">${esc(a.nombre || a.username)}</strong>
                                 <span class="badge ${a.licencia_activa ? 'ok' : 'danger'}">
-                                    ${a.licencia_activa ? `${Number(a.dias_restantes || 0)} DÍA(S) · HASTA ${fmtDateShort(a.licencia_vence_en)}` : 'SIN LICENCIA / VENCIDA'}
+                                    ${a.licencia_activa ? `${window.CloudEngine.formatRemainingDHM(a.licencia_vence_en, a.segundos_restantes).shortText} · HASTA ${fmtDateShort(a.licencia_vence_en)}` : 'SIN LICENCIA / VENCIDA'}
                                 </span>
                             </div>
                             <div class="mono" style="font-size:11.5px;color:var(--ui-primary);">${esc(a.email || ('@' + a.username))}</div>

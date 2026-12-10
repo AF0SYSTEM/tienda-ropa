@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="./style.css">
+    <link rel="stylesheet" href="./style.css?v=20261209c">
     <link rel="icon" type="image/svg+xml" href="assets/img/favicon-pos.svg">
     <link rel="manifest" href="manifest.json">
     <title>Tiendas // AF SYSTEM</title>
@@ -97,15 +97,15 @@
             document.write('<script src="https://unpkg.com/@supabase/supabase-js@2"><\/script>');
         }
     </script>
-    <script src="assets/js/supabase-config.js"></script>
-    <script src="assets/js/crypto-vault.js"></script>
-    <script src="assets/js/ia-engine.js"></script>
-    <script src="assets/js/cloud-engine.js"></script>
-    <script src="assets/js/pdf-export.js"></script>
-    <script src="assets/js/icons.js"></script>
-    <script src="assets/js/api.js"></script>
-    <script src="assets/js/camera-optimizer.js"></script>
-    <script src="assets/js/phone-format.js"></script>
+    <script src="assets/js/supabase-config.js?v=20261209c"></script>
+    <script src="assets/js/crypto-vault.js?v=20261209c"></script>
+    <script src="assets/js/ia-engine.js?v=20261209c"></script>
+    <script src="assets/js/cloud-engine.js?v=20261209c"></script>
+    <script src="assets/js/pdf-export.js?v=20261209c"></script>
+    <script src="assets/js/icons.js?v=20261209c"></script>
+    <script src="assets/js/api.js?v=20261209c"></script>
+    <script src="assets/js/camera-optimizer.js?v=20261209c"></script>
+    <script src="assets/js/phone-format.js?v=20261209c"></script>
     <script>
         (async () => {
             if (window.CloudEngine.isCloudMode()) { try { await window.CloudEngine.syncSupabaseSession('admin'); } catch (ex) { document.getElementById('storesGrid').innerHTML = `<div class="ui-card" style="grid-column:1 / -1;text-align:center;padding:28px;"><div class="ui-alert danger" style="margin-bottom:12px;">${window.AppAPI.esc(ex.message || 'Error de acceso')}</div><a href="login_admin.html" class="ui-btn primary sm">Volver al inicio</a></div>`; return; } }
@@ -461,22 +461,36 @@
             function fmtVence(iso) {
                 if (!iso) return '-';
                 const d = new Date(iso);
-                return Number.isNaN(d.getTime()) ? '-' : d.toLocaleDateString('es-PE', { day: '2-digit', month: '2-digit', year: 'numeric' });
+                return Number.isNaN(d.getTime()) ? '-' : d.toLocaleString('es-PE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+            }
+
+            function updateLicenseCountdownText() {
+                const info = document.getElementById('licActiveInfo');
+                if (!info || !hasActiveLicense) return;
+                if (licenseVenceEn) {
+                    const rem = window.CloudEngine.formatRemainingDHM(licenseVenceEn);
+                    if (rem.totalSec <= 0) {
+                        hasActiveLicense = false;
+                        renderLicenseGate();
+                        loadStores(true);
+                        return;
+                    }
+                    info.textContent = `Quedan ${rem.longText} · Vence el ${fmtVence(licenseVenceEn)}`;
+                } else {
+                    info.textContent = `${licenseDiasRest} día(s) restantes`;
+                }
             }
 
             function renderLicenseGate() {
                 const gate = document.getElementById('licenseGateCard');
                 const stat = document.getElementById('licenseStatusCard');
-                const info = document.getElementById('licActiveInfo');
                 const badge = document.getElementById('licGateBadge');
                 const title = document.getElementById('licGateTitle');
                 const btnNew = document.getElementById('btnNewStore');
                 const mailEl = document.getElementById('licGateEmail');
                 if (mailEl) mailEl.textContent = u0.email || ('@' + (u0.username || 'admin'));
                 if (stat) stat.style.display = hasActiveLicense ? 'block' : 'none';
-                if (info && hasActiveLicense) {
-                    info.textContent = `${licenseDiasRest} día(s) restantes · Vence el ${fmtVence(licenseVenceEn)}`;
-                }
+                updateLicenseCountdownText();
                 if (gate) gate.style.display = (!hasActiveLicense || showExtendBox) ? 'block' : 'none';
                 if (badge) {
                     badge.className = hasActiveLicense ? 'badge info' : 'badge danger';
@@ -541,7 +555,8 @@
 
             renderLicenseGate();
             refreshLicenseStatus();
-            setInterval(refreshLicenseStatus, 4000);
+            setInterval(updateLicenseCountdownText, 10000);
+            setInterval(refreshLicenseStatus, 8000);
 
             document.getElementById('btnNewStore').addEventListener('click', () => {
                 if (!hasActiveLicense) {
