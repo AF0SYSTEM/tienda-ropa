@@ -10,7 +10,7 @@ window.CloudEngine = (() => {
         dashboard: 'Dashboard BI',
         ventas: 'Punto de Venta (POS)',
         productos: 'Productos & Camara',
-        inventario: 'Inventario & Vencimientos',
+        inventario: 'Stock de Prendas',
         lotes: 'Gestion de Lotes',
         kardex: 'Kardex Valorizado',
         categorias: 'Categorias',
@@ -227,6 +227,9 @@ window.CloudEngine = (() => {
 
         const isAdminPortal = portal === 'admin';
         const existing = getSession();
+        const venceMs = prof.licencia_vence_en ? new Date(prof.licencia_vence_en).getTime() : 0;
+        const licVigente = Boolean(prof.licencia_activa && venceMs > Date.now());
+        const diasRest = licVigente ? Math.max(1, Math.ceil((venceMs - Date.now()) / 86400000)) : 0;
         const userObj = {
             id: prof.id,
             nombre: prof.nombre,
@@ -237,7 +240,10 @@ window.CloudEngine = (() => {
             rol: isAdminPortal ? 'ADMIN' : 'VENDEDOR',
             es_admin_principal: isAdminPortal,
             auth_provider: 'google',
-            licencia_activa: Boolean(prof.licencia_activa),
+            licencia_activa: licVigente,
+            licencia_vence_en: prof.licencia_vence_en || null,
+            licencia_plan: prof.licencia_plan || '',
+            dias_restantes: diasRest,
             permisos: isAdminPortal ? { ...FULL_ADMIN_PERMS } : { ...DEFAULT_EMP_PERMS, ...(prof.permisos_modulos || {}) }
         };
         const nextSess = {
@@ -297,13 +303,26 @@ window.CloudEngine = (() => {
         if (!sess.tiendaId) { location.href = storesPage; return null; }
 
         const tid = sess.tiendaId;
+        const sbBoot = getSb();
+        const accesoChk = await sbBoot.rpc('rpc_estado_acceso_tienda', { p_tienda_id: Number(tid) });
+        if (accesoChk.error || !accesoChk.data?.permitido) {
+            sess.tiendaId = null; setSession(sess);
+            const reason = accesoChk.data?.licencia_vigente === false ? 'lic_blocked=1' : 'blocked=1';
+            location.href = `${storesPage}?${reason}`;
+            return null;
+        }
+        if (accesoChk.data?.tiene_password && sessionStorage.getItem('af_store_unlocked_' + tid) !== '1') {
+            sess.tiendaId = null; setSession(sess);
+            location.href = `${storesPage}?pass_req=1`;
+            return null;
+        }
         const uiRes = await request('api/personalizacion.php', 'GET');
         const ui = uiRes.config || {};
         const storesRes = await request('api/tiendas.php', 'GET');
         const tienda = (storesRes.tiendas || []).find(t => String(t.id) === String(tid));
-        if (!tienda) {
+        if (!tienda || tienda.licencia_vigente === false) {
             sess.tiendaId = null; setSession(sess);
-            location.href = storesPage;
+            location.href = `${storesPage}?lic_blocked=1`;
             return null;
         }
         if (portalMode === 'empleado' && !isAdm && (tienda.suspendida || tienda.mi_estado !== 'APROBADO')) {
@@ -427,7 +446,7 @@ window.CloudEngine = (() => {
                     modo_tema: 'dark', color_primario: '#f43f5e', color_secundario: '#a855f7',
                     color_fondo: '#09090b', color_panel: '#141418', color_texto: '#f1f5f9',
                     grid_visible: true, patron_fondo: 'cuadricula', densidad_ui: 'normal', modulos_visibles: null,
-                    notif_config: { silenciar_todo: false, segundo_plano: true, sonido: true, ventas: true, stock_bajo: true, vencimientos: true, caja: true, fiados: true },
+                    notif_config: { silenciar_todo: false, segundo_plano: true, sonido: true, ventas: true, stock_bajo: true, vencimientos: false, caja: true, fiados: true },
                     ia_config: { nombre_ia: 'Asistente de Moda' }, logo_url: '', yape_qr_url: '', alerta_vencimiento_dias: 30, alerta_stock_minimo: 3, actualizado_en: nowIso()
                 };
                 db.configuracion_sistema.push(c);
@@ -618,7 +637,7 @@ window.CloudEngine = (() => {
                     modo_tema: b.modo_tema || 'dark', color_primario: b.color_primario || '#f43f5e',
                     color_secundario: '#a855f7', color_fondo: '#09090b', color_panel: '#141418', color_texto: '#f1f5f9',
                     grid_visible: true, patron_fondo: 'cuadricula', densidad_ui: 'normal', modulos_visibles: null,
-                    notif_config: { silenciar_todo: false, segundo_plano: true, sonido: true, ventas: true, stock_bajo: true, vencimientos: true, caja: true, fiados: true },
+                    notif_config: { silenciar_todo: false, segundo_plano: true, sonido: true, ventas: true, stock_bajo: true, vencimientos: false, caja: true, fiados: true },
                     ia_config: { nombre_ia: 'Asistente de Moda' }, logo_url: b.logo_base64 || '', yape_qr_url: b.yape_qr_base64 || '',
                     alerta_vencimiento_dias: 30, alerta_stock_minimo: Number(b.alerta_stock_minimo ?? 3), actualizado_en: nowIso()
                 });
@@ -1029,7 +1048,7 @@ window.CloudEngine = (() => {
                 if (q.hasta) list = list.filter(v => String(v.creado_en).slice(0, 10) <= q.hasta);
                 return { ventas: list };
             }
-            if (method === 'POST' && act === 'anular') {
+            if ((method === 'POST' || method === 'PUT') && act === 'anular') {
                 requireAdm();
                 const v = db.ventas.find(x => Number(x.id) === Number(b.venta_id || b.id) && Number(x.tienda_id) === tid);
                 if (!v || v.estado === 'ANULADA') throw new Error('Venta ya anulada o no encontrada.');
@@ -1459,6 +1478,11 @@ window.CloudEngine = (() => {
                 const ids = rows.map(r => r.id);
                 const cfgs = ids.length ? assertOk(await sb.from('configuracion_sistema').select('*').in('id', ids)) : [];
                 const memAll = (isAdm && ids.length) ? assertOk(await sb.from('tienda_miembros').select('tienda_id, estado').in('tienda_id', ids)) : [];
+                let licMap = {};
+                if (ids.length) {
+                    const lmRes = await sb.rpc('rpc_licencias_tiendas', { p_tids: ids });
+                    if (!lmRes.error && lmRes.data) licMap = lmRes.data;
+                }
                 const out = [];
                 let totPend = 0;
                 for (const t of rows) {
@@ -1466,9 +1490,15 @@ window.CloudEngine = (() => {
                     const td = await window.CryptoVault.decryptObjectFields(t.id, t, E2EE_STORE_FIELDS);
                     const pends = memAll.filter(m => m.tienda_id === t.id && m.estado === 'PENDIENTE').length;
                     const memsC = memAll.filter(m => m.tienda_id === t.id && m.estado === 'APROBADO').length;
+                    const lInfo = licMap[String(t.id)] || {};
                     totPend += pends;
                     out.push({
-                        ...td, lema: c.lema || '', moneda: c.moneda || 'PEN', simbolo_moneda: c.simbolo_moneda || 'S/',
+                        ...td, password_hash: undefined,
+                        tiene_password: Boolean(lInfo.tiene_password ?? (String(t.password_hash || '').length >= 32)),
+                        licencia_vigente: typeof lInfo.licencia_vigente === 'boolean' ? lInfo.licencia_vigente : Boolean(sess.user?.licencia_activa),
+                        dias_restantes: Number(lInfo.dias_restantes || 0),
+                        licencia_vence_en: lInfo.licencia_vence_en || null,
+                        lema: c.lema || '', moneda: c.moneda || 'PEN', simbolo_moneda: c.simbolo_moneda || 'S/',
                         modo_tema: c.modo_tema || 'dark', color_primario: c.color_primario || '#f43f5e',
                         logo_url: c.logo_url || '', yape_qr_url: c.yape_qr_url || '',
                         total_productos: 0, total_ventas: 0, pendientes_count: pends, miembros_count: memsC, usuarios_activos: [], en_uso: false
@@ -1511,9 +1541,24 @@ window.CloudEngine = (() => {
                 return { codigo_acceso: newCode, message: 'Nuevo ID: ' + newCode };
             }
             if (method === 'POST' && act === 'seleccionar') {
-                sess.tiendaId = Number(b.id);
+                const targetId = Number(b.id);
+                const chk = assertOk(await sb.rpc('rpc_estado_acceso_tienda', { p_tienda_id: targetId }));
+                if (!chk?.permitido) {
+                    throw new Error(chk?.motivo || 'No puedes ingresar: la licencia está vencida o revocada.');
+                }
+                if (chk?.tiene_password) {
+                    const already = sessionStorage.getItem('af_store_unlocked_' + targetId) === '1';
+                    if (!already) {
+                        const rawP = String(b.password || '').trim();
+                        if (!rawP) throw new Error('Ingresa la contraseña de la tienda para entrar.');
+                        const pHash = await window.CryptoVault.sha256Hex(rawP);
+                        assertOk(await sb.rpc('rpc_verificar_password_tienda', { p_tienda_id: targetId, p_password_hash: pHash }));
+                        sessionStorage.setItem('af_store_unlocked_' + targetId, '1');
+                    }
+                }
+                sess.tiendaId = targetId;
                 setSession(sess);
-                await sb.from('profiles').update({ en_linea: true, tienda_actual_id: Number(b.id), ultimo_latido: new Date().toISOString() }).eq('id', uid);
+                await sb.from('profiles').update({ en_linea: true, tienda_actual_id: targetId, ultimo_latido: new Date().toISOString() }).eq('id', uid);
                 return { redirect: isAdm ? 'index_admin.html' : 'index_empleado.html' };
             }
             if (method === 'POST' && act === 'suspender') {
@@ -1521,13 +1566,20 @@ window.CloudEngine = (() => {
                 return { id: b.id, suspendida: Boolean(b.suspendida), message: b.suspendida ? 'Suspendida.' : 'Reactivada.' };
             }
             if (method === 'POST' && !act) {
+                const rawPass = String(b.password || '').trim();
+                if (rawPass.length < 4) {
+                    throw new Error('Debes ingresar una contraseña obligatoria (mínimo 4 caracteres) para crear la tienda.');
+                }
+                const passHash = await window.CryptoVault.sha256Hex(rawPass);
                 const mon = CURRENCY_MAP[b.moneda] ? b.moneda : 'PEN';
                 const sym = CURRENCY_MAP[mon];
                 const newT = assertOk(await sb.from('tiendas').insert({
                     nombre: String(b.nombre || '').trim(), creado_por: uid,
+                    password_hash: passHash,
                     requiere_aprobacion: Boolean(b.requiere_aprobacion),
                     codigo_acceso: genCode('ROP', 6), camara_token: genCode('CAM', 10)
                 }).select().single());
+                sessionStorage.setItem('af_store_unlocked_' + newT.id, '1');
                 const encStore = await window.CryptoVault.encryptObjectFields(newT.id, { ruc: b.ruc || '', direccion: b.direccion || '', telefono: b.telefono || '' }, E2EE_STORE_FIELDS);
                 await sb.from('tiendas').update(encStore).eq('id', newT.id);
                 assertOk(await sb.from('configuracion_sistema').insert({
@@ -1552,7 +1604,13 @@ window.CloudEngine = (() => {
             if (method === 'PUT') {
                 const mon = CURRENCY_MAP[b.moneda] ? b.moneda : 'PEN';
                 const encStore = await window.CryptoVault.encryptObjectFields(b.id, { ruc: b.ruc || '', direccion: b.direccion || '', telefono: b.telefono || '' }, E2EE_STORE_FIELDS);
-                assertOk(await sb.from('tiendas').update({ nombre: b.nombre, ...encStore, requiere_aprobacion: Boolean(b.requiere_aprobacion) }).eq('id', b.id));
+                const tPatch = { nombre: b.nombre, ...encStore, requiere_aprobacion: Boolean(b.requiere_aprobacion) };
+                if (b.password && String(b.password).trim().length > 0) {
+                    if (String(b.password).trim().length < 4) throw new Error('La nueva contraseña debe tener al menos 4 caracteres.');
+                    tPatch.password_hash = await window.CryptoVault.sha256Hex(String(b.password).trim());
+                    sessionStorage.setItem('af_store_unlocked_' + b.id, '1');
+                }
+                assertOk(await sb.from('tiendas').update(tPatch).eq('id', b.id));
                 const cfgPatch = { nombre_bodega: b.nombre, ...encStore, lema: b.lema, moneda: mon, simbolo_moneda: CURRENCY_MAP[mon], modo_tema: b.modo_tema, color_primario: b.color_primario, alerta_stock_minimo: Number(b.alerta_stock_minimo ?? 3), actualizado_en: new Date().toISOString() };
                 if (b.logo_base64) cfgPatch.logo_url = await uploadImageToStorage(sb, b.logo_base64, `tienda_${b.id}`, 'logo');
                 if (b.yape_qr_base64) cfgPatch.yape_qr_url = await uploadImageToStorage(sb, b.yape_qr_base64, `tienda_${b.id}`, 'yape');
@@ -1758,7 +1816,7 @@ window.CloudEngine = (() => {
                 if (q.hasta) out = out.filter(v => String(v.creado_en).slice(0, 10) <= q.hasta);
                 return { ventas: out };
             }
-            if (method === 'POST' && act === 'anular') {
+            if ((method === 'POST' || method === 'PUT') && act === 'anular') {
                 assertOk(await sb.from('ventas').update({ estado: 'ANULADA' }).eq('id', b.venta_id || b.id));
                 return { anulada: true };
             }
@@ -1835,7 +1893,8 @@ window.CloudEngine = (() => {
                     total_alertas_stock: prods.filter(p => Number(p.stock_actual) <= Number(p.stock_minimo || 3)).length
                 },
                 alertas_vencimiento: [],
-                top_deudores: deuds.slice(0, 6)
+                alertas_stock_bajo: prods.filter(p => Number(p.stock_actual || 0) <= Number(p.stock_minimo || 3)).sort((a, b) => Number(a.stock_actual || 0) - Number(b.stock_actual || 0)).slice(0, 10),
+                top_deudores: deuds.sort((a, b) => Number(b.deuda_actual || 0) - Number(a.deuda_actual || 0)).slice(0, 8)
             };
         }
 
@@ -1942,10 +2001,19 @@ window.CloudEngine = (() => {
 
         if (file === 'realtime.php') {
             if (uid) await sb.from('profiles').update({ en_linea: true, tienda_actual_id: q.in_store === '1' ? tid : null, ultimo_latido: new Date().toISOString() }).eq('id', uid);
-            const out = { store_blocked: false, ts: Math.floor(Date.now() / 1000) };
+            let storeBlocked = false;
+            let licenseBlocked = false;
+            if (q.in_store === '1' && tid > 0) {
+                const chk = await sb.rpc('rpc_estado_acceso_tienda', { p_tienda_id: tid });
+                if (chk.error || !chk.data?.permitido) {
+                    storeBlocked = true;
+                    licenseBlocked = chk.data?.licencia_vigente === false;
+                }
+            }
+            const out = { store_blocked: storeBlocked, license_blocked: licenseBlocked, ts: Math.floor(Date.now() / 1000) };
             if (q.with_stores) {
                 const st = await handleCloud('tiendas.php', 'GET', {}, {});
-                out.stores = (st.tiendas || []).map(s => ({ id: s.id, suspendida: s.suspendida, en_uso: s.en_uso, mi_estado: s.mi_estado, pendientes_count: s.pendientes_count }));
+                out.stores = (st.tiendas || []).map(s => ({ id: s.id, suspendida: s.suspendida, licencia_vigente: s.licencia_vigente, en_uso: s.en_uso, mi_estado: s.mi_estado, pendientes_count: s.pendientes_count }));
                 out.pending_requests = st.total_pendientes || 0;
             }
             return out;
@@ -1954,24 +2022,54 @@ window.CloudEngine = (() => {
         if (file === 'licencias.php') {
             if (act === 'estado') {
                 if (!uid) throw Object.assign(new Error('No autenticado'), { status: 401 });
-                const prof = assertOk(await sb.from('profiles').select('licencia_activa, email, licencia_activada_en').eq('id', uid).maybeSingle());
-                const active = Boolean(prof?.licencia_activa);
-                if (sess?.user) { sess.user.licencia_activa = active; setSession(sess); }
-                return { licencia_activa: active, email: prof?.email || sess?.user?.email || '', activada_en: prof?.licencia_activada_en || null };
+                const prof = assertOk(await sb.from('profiles').select('licencia_activa, email, licencia_activada_en, licencia_vence_en, licencia_plan').eq('id', uid).maybeSingle());
+                const venceMs = prof?.licencia_vence_en ? new Date(prof.licencia_vence_en).getTime() : 0;
+                const active = Boolean(prof?.licencia_activa && venceMs > Date.now());
+                const dias = active ? Math.max(1, Math.ceil((venceMs - Date.now()) / 86400000)) : 0;
+                if (sess?.user) {
+                    sess.user.licencia_activa = active;
+                    sess.user.licencia_vence_en = prof?.licencia_vence_en || null;
+                    sess.user.licencia_plan = prof?.licencia_plan || '';
+                    sess.user.dias_restantes = dias;
+                    setSession(sess);
+                }
+                return {
+                    licencia_activa: active,
+                    email: prof?.email || sess?.user?.email || '',
+                    activada_en: prof?.licencia_activada_en || null,
+                    vence_en: prof?.licencia_vence_en || null,
+                    plan: prof?.licencia_plan || '',
+                    dias_restantes: dias
+                };
             }
             if (act === 'activar') {
                 const res = assertOk(await sb.rpc('rpc_activar_licencia', { p_clave: String(b.clave || '').trim() }));
-                if (sess?.user && res?.activada) { sess.user.licencia_activa = true; setSession(sess); }
+                if (sess?.user && res?.activada) {
+                    sess.user.licencia_activa = true;
+                    sess.user.licencia_vence_en = res.licencia_vence_en || null;
+                    sess.user.licencia_plan = res.plan_tipo || '';
+                    sess.user.dias_restantes = Number(res.dias_restantes || 0);
+                    setSession(sess);
+                }
                 return res;
             }
             if (act === 'generar_clave') {
-                return assertOk(await sb.rpc('rpc_generar_clave_5min', { p_pin: String(b.pin || ''), p_forzar: Boolean(b.forzar) }));
+                return assertOk(await sb.rpc('rpc_generar_clave_5min', {
+                    p_pin: String(b.pin || ''),
+                    p_forzar: Boolean(b.forzar),
+                    p_plan: String(b.plan || 'MENSUAL').toUpperCase()
+                }));
             }
             if (act === 'listar') {
                 return assertOk(await sb.rpc('rpc_listar_licencias', { p_pin: String(b.pin || '') }));
             }
             if (act === 'toggle_usuario') {
-                return assertOk(await sb.rpc('rpc_toggle_licencia_usuario', { p_pin: String(b.pin || ''), p_user_id: b.user_id, p_activar: Boolean(b.activar) }));
+                return assertOk(await sb.rpc('rpc_toggle_licencia_usuario', {
+                    p_pin: String(b.pin || ''),
+                    p_user_id: b.user_id,
+                    p_activar: Boolean(b.activar),
+                    p_dias: Number(b.dias || 30)
+                }));
             }
             if (act === 'cambiar_pin') {
                 return assertOk(await sb.rpc('rpc_cambiar_pin_proveedor', { p_pin_actual: String(b.pin_actual || ''), p_pin_nuevo: String(b.pin_nuevo || '') }));

@@ -225,7 +225,7 @@ window.initRopaV12 = () => {
     let swReg = null;
     let notifCfg = window.APP_BOOT?.ui?.notif_config || {
         silenciar_todo: false, segundo_plano: true, sonido: true,
-        ventas: true, stock_bajo: true, vencimientos: true, caja: true, fiados: true
+        ventas: true, stock_bajo: true, caja: true, fiados: true
     };
     let lastNotifId = 0;
 
@@ -271,7 +271,6 @@ window.initRopaV12 = () => {
         ['sonido', 'Reproducir sonido de alerta'],
         ['ventas', 'Nuevas ventas y anulaciones'],
         ['stock_bajo', 'Productos con stock bajo o agotado'],
-        ['vencimientos', 'Productos vencidos o por vencer'],
         ['caja', 'Apertura, cierre y movimientos de caja'],
         ['fiados', 'Fiados, abonos y alertas de clientes']
     ];
@@ -382,7 +381,8 @@ window.initRopaV12 = () => {
             if (!json || !json.ok || !json.data) return;
             const d = json.data;
             if (d.store_blocked) {
-                window.location.href = 'tiendas_empleado.html?blocked=1';
+                const qFlag = d.license_blocked ? 'lic_blocked=1' : 'blocked=1';
+                window.location.href = (isAdminPortal ? 'tiendas_admin.html?' : 'tiendas_empleado.html?') + qFlag;
                 return;
             }
 

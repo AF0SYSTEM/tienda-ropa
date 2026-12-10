@@ -13,9 +13,75 @@ window.initRopaApp = () => {
         posProducts: [],
         posCategories: [],
         posClients: [],
+        posSelectedClientId: '',
         cajaAbierta: null,
         posCamTimer: null
     };
+
+    const storeDefaultCountry = () => window.PhoneFormatter
+        ? window.PhoneFormatter.countryFromCurrency(state.ui?.moneda || window.APP_BOOT?.ui?.moneda || 'PEN')
+        : 'PE';
+
+    function openQuickClientModal(onSaved) {
+        const defC = storeDefaultCountry();
+        openModal('Nuevo cliente rápido (opcional)', `
+            <form id="formQuickClientPos">
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label>Nombre completo *</label>
+                        <input type="text" id="qcNombre" class="ui-input" placeholder="Ej: Ana Torres" required autofocus>
+                    </div>
+                    <div class="form-group">
+                        <label>Teléfono (opcional)</label>
+                        <div class="phone-input-group">
+                            <select id="qcTelCountry" class="ui-select mono phone-country-sel">${window.PhoneFormatter ? window.PhoneFormatter.renderCountryOptions(defC) : '<option value="PE">PE +51</option>'}</select>
+                            <input type="tel" id="qcTel" class="ui-input mono" autocomplete="tel">
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>DNI / Documento (opcional)</label>
+                        <input type="text" id="qcDoc" class="ui-input mono" placeholder="Opcional">
+                    </div>
+                    <div class="form-group">
+                        <label>Límite de crédito (opcional)</label>
+                        <input type="number" id="qcLimite" class="ui-input mono" value="500" min="0" step="10">
+                    </div>
+                </div>
+                <button type="submit" class="ui-btn primary full" style="margin-top:10px;">${ico('check', 15)} Guardar y seleccionar</button>
+            </form>
+        `, () => {
+            const telEl = document.getElementById('qcTel');
+            const selEl = document.getElementById('qcTelCountry');
+            window.PhoneFormatter?.bindInput(telEl, () => selEl.value, selEl);
+            document.getElementById('formQuickClientPos').addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const telVal = telEl.value.trim();
+                if (window.PhoneFormatter && !window.PhoneFormatter.isValid(telVal, selEl.value, true)) {
+                    toast(window.PhoneFormatter.validationMessage(selEl.value), 'error');
+                    telEl.focus();
+                    return;
+                }
+                const submitBtn = e.currentTarget.querySelector('[type="submit"]');
+                submitBtn.disabled = true;
+                try {
+                    const res = await post('api/clientes.php', {
+                        nombre_completo: document.getElementById('qcNombre').value.trim(),
+                        telefono: telVal,
+                        documento_identidad: document.getElementById('qcDoc').value.trim(),
+                        limite_credito: Number(document.getElementById('qcLimite').value || 0),
+                        dia_corte_mes: 30
+                    });
+                    const created = res.cliente || res;
+                    toast('Cliente registrado correctamente.', 'success');
+                    closeModal();
+                    if (typeof onSaved === 'function') await onSaved(created);
+                } catch (err) {
+                    toast(err.message, 'error');
+                    submitBtn.disabled = false;
+                }
+            });
+        });
+    }
 
     const THEME_MODES = {
         dark: { modo_tema: 'dark', color_fondo: '#09090b', color_panel: '#141418', color_texto: '#f1f5f9' },
@@ -425,13 +491,13 @@ window.initRopaApp = () => {
                     <span class="kpi-value mono">${money(k.deuda_total_fiado)}</span>
                     <span class="kpi-sub">${k.clientes_con_deuda || 0} clientes con saldo pendiente</span>
                 </div>
-                <div class="kpi-card ${k.total_alertas_vencimiento > 0 ? 'danger' : ''}">
+                <div class="kpi-card ${k.total_alertas_stock > 0 ? 'danger' : ''}">
                     <div class="kpi-top">
                         <span class="kpi-label mono">Inventario Valorizado</span>
-                        <span class="kpi-icon">${ico(k.total_alertas_vencimiento > 0 ? 'alert' : 'inventario', 17)}</span>
+                        <span class="kpi-icon">${ico(k.total_alertas_stock > 0 ? 'alert' : 'inventario', 17)}</span>
                     </div>
                     <span class="kpi-value mono">${money(k.valor_inventario_venta)}</span>
-                    <span class="kpi-sub">Costo: ${money(k.valor_inventario_costo)} | Alertas venc: ${k.total_alertas_vencimiento} | Stock bajo: ${k.total_alertas_stock}</span>
+                    <span class="kpi-sub">Costo: ${money(k.valor_inventario_costo)} | Stock bajo: ${k.total_alertas_stock}</span>
                 </div>
             </div>
 
@@ -448,19 +514,19 @@ window.initRopaApp = () => {
 
             <div class="grid-2">
                 <div class="ui-card">
-                    <div class="card-head"><h3>${ico('alert', 16)} ALERTAS DE VENCIMIENTO (FEFO)</h3></div>
+                    <div class="card-head"><h3>${ico('alert', 16)} PRENDAS CON STOCK BAJO / AGOTADO</h3></div>
                     <div class="table-wrap">
                         <table class="ui-table">
-                            <thead><tr><th>Producto</th><th>Stock</th><th>Vencimiento</th><th>Estado</th></tr></thead>
+                            <thead><tr><th>Prenda</th><th>Talla</th><th>Stock</th><th>Estado</th></tr></thead>
                             <tbody>
-                                ${(d.alertas_vencimiento || []).length ? d.alertas_vencimiento.map(a => `
+                                ${(d.alertas_stock_bajo || []).length ? d.alertas_stock_bajo.map(a => `
                                     <tr>
                                         <td>${esc(a.nombre)}</td>
+                                        <td><span class="size-pill">${esc(a.talla || 'Única')}</span></td>
                                         <td class="mono">${a.stock_actual}</td>
-                                        <td class="mono">${esc(a.proximo_vencimiento || '-')}</td>
-                                        <td><span class="badge ${a.estado_vencimiento === 'VENCIDO' ? 'danger' : 'warn'}">${esc(a.estado_vencimiento)}</span></td>
+                                        <td><span class="badge ${Number(a.stock_actual) <= 0 ? 'danger' : 'warn'}">${Number(a.stock_actual) <= 0 ? 'AGOTADO' : 'STOCK BAJO'}</span></td>
                                     </tr>
-                                `).join('') : '<tr><td colspan="4" class="mono">Sin alertas de vencimiento activas.</td></tr>'}
+                                `).join('') : '<tr><td colspan="4" class="mono">Todas las prendas tienen stock suficiente.</td></tr>'}
                             </tbody>
                         </table>
                     </div>
@@ -785,12 +851,20 @@ window.initRopaApp = () => {
 
                     <div id="payYapeQrBox" class="yape-qr-checkout" style="display:none;"></div>
 
-                    <div id="payFiado" class="pay-panel" style="display:none;margin-top:8px;">
-                        <label>Cliente que se lleva fiado</label>
+                    <div id="posClientBox" class="pos-client-quick">
+                        <div class="pos-client-quick-head">
+                            <label for="posClientSelect" id="posClientLabel">Cliente (opcional · acceso rápido)</label>
+                            <button type="button" class="ui-btn ghost xs" id="btnPosNewClient">${ico('plus', 12)} Nuevo cliente</button>
+                        </div>
+                        <input type="search" id="posClientSearch" class="ui-input sm" placeholder="Buscar cliente registrado o deudor..." autocomplete="off">
+                        <div id="posClientChips" class="pos-client-chips"></div>
                         <select id="posClientSelect" class="ui-select">
-                            <option value="">-- Elige el cliente --</option>
-                            ${state.posClients.map(c => `<option value="${esc(c.id)}" data-tel="${esc(c.telefono || '')}">${esc(c.nombre_completo)} (debe ${money(c.deuda_actual)})</option>`).join('')}
+                            <option value="">Público general (sin cliente)</option>
                         </select>
+                        <div id="posClientDebtBanner" class="pos-client-debt-banner" style="display:none;"></div>
+                    </div>
+                    <div id="payFiado" class="pay-panel" style="display:none;margin-top:6px;">
+                        <div class="mono" style="font-size:11.5px;color:var(--ui-warn);">Venta al fiado: selecciona o crea un cliente arriba para sumar la deuda.</div>
                     </div>
 
                     <button class="ui-btn primary full pos-cobrar" id="btnConfirmSale" ${!state.cajaAbierta ? 'disabled' : ''}>${ico('printer', 18)} Cobrar e imprimir</button>
@@ -1153,12 +1227,13 @@ window.initRopaApp = () => {
                 items: state.posCart.map(i => ({ producto_id: i.producto_id, cantidad: i.cantidad, precio_unitario: i.precio_unitario }))
             };
 
-            if (payload.tipo_pago === 'FIADO') {
-                payload.cliente_credito_id = document.getElementById('posClientSelect').value;
-                if (!payload.cliente_credito_id) {
-                    toast('Elige el cliente que se lleva fiado.', 'error');
-                    return;
-                }
+            const chosenClientId = document.getElementById('posClientSelect')?.value || '';
+            payload.cliente_credito_id = chosenClientId ? Number(chosenClientId) : null;
+
+            if (payload.tipo_pago === 'FIADO' && !payload.cliente_credito_id) {
+                toast('Elige o crea un cliente arriba para vender al fiado.', 'error');
+                document.getElementById('posClientSelect')?.focus();
+                return;
             }
 
             if (payload.tipo_pago === 'MIXTO') {
@@ -1241,6 +1316,108 @@ window.initRopaApp = () => {
             } catch (_) {}
         }, 1000);
 
+        const clientSelectEl = document.getElementById('posClientSelect');
+        const clientSearchEl = document.getElementById('posClientSearch');
+        const clientChipsEl = document.getElementById('posClientChips');
+        const clientDebtEl = document.getElementById('posClientDebtBanner');
+
+        const renderPosClientsUI = () => {
+            if (!clientSelectEl) return;
+            const q = (clientSearchEl?.value || '').trim().toLowerCase();
+            const currentVal = String(state.posSelectedClientId || clientSelectEl.value || '');
+            const sorted = [...(state.posClients || [])].sort((a, b) => {
+                const da = Number(a.deuda_actual || 0), db = Number(b.deuda_actual || 0);
+                if ((db > 0) !== (da > 0)) return (db > 0 ? 1 : 0) - (da > 0 ? 1 : 0);
+                if (db !== da) return db - da;
+                return String(a.nombre_completo || '').localeCompare(String(b.nombre_completo || ''));
+            });
+            const filtered = sorted.filter(c => {
+                if (!q) return true;
+                return `${c.nombre_completo || ''} ${c.telefono || ''} ${c.documento_identidad || ''}`.toLowerCase().includes(q);
+            });
+
+            clientSelectEl.innerHTML = `<option value="">Público general (sin cliente)</option>` + filtered.map(c => {
+                const deuda = Number(c.deuda_actual || 0);
+                const debtTxt = deuda > 0 ? ` — DEBE ${money(deuda)}` : '';
+                return `<option value="${esc(c.id)}" ${String(c.id) === currentVal ? 'selected' : ''}>${esc(c.nombre_completo)}${debtTxt}</option>`;
+            }).join('');
+
+            if (currentVal && filtered.some(c => String(c.id) === currentVal)) {
+                clientSelectEl.value = currentVal;
+            }
+
+            if (clientChipsEl) {
+                const quickList = filtered.slice(0, 6);
+                clientChipsEl.innerHTML = quickList.length ? quickList.map(c => {
+                    const deuda = Number(c.deuda_actual || 0);
+                    const active = String(c.id) === String(clientSelectEl.value);
+                    return `<button type="button" class="pos-client-chip ${deuda > 0 ? 'has-debt' : ''} ${active ? 'active' : ''}" data-cid="${esc(c.id)}">
+                        <span>${esc(c.nombre_completo)}</span>
+                        ${deuda > 0 ? `<small class="mono">Debe ${money(deuda)}</small>` : ''}
+                    </button>`;
+                }).join('') : '';
+                clientChipsEl.querySelectorAll('.pos-client-chip').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const nextId = String(clientSelectEl.value) === String(btn.dataset.cid) ? '' : String(btn.dataset.cid);
+                        state.posSelectedClientId = nextId;
+                        clientSelectEl.value = nextId;
+                        renderPosClientsUI();
+                    });
+                });
+            }
+
+            const selCli = (state.posClients || []).find(c => String(c.id) === String(clientSelectEl.value));
+            if (clientDebtEl) {
+                if (selCli) {
+                    const deuda = Number(selCli.deuda_actual || 0);
+                    clientDebtEl.style.display = 'flex';
+                    clientDebtEl.innerHTML = `
+                        <div>
+                            <strong>${esc(selCli.nombre_completo)}</strong>
+                            ${selCli.telefono ? `<span class="mono" style="margin-left:6px;color:var(--ui-muted);">${esc(selCli.telefono)}</span>` : ''}
+                            <div class="mono" style="font-size:11.5px;color:${deuda > 0 ? 'var(--ui-warn)' : 'var(--ui-secondary)'};">
+                                ${deuda > 0 ? `Deuda pendiente: ${money(deuda)}` : 'Sin deuda pendiente'}
+                            </div>
+                        </div>
+                        <div style="display:flex;gap:5px;align-items:center;">
+                            ${deuda > 0 ? `<button type="button" class="ui-btn xs success" id="btnPosQuickAbono">Abonar</button>` : ''}
+                            <button type="button" class="icon-btn" id="btnPosClearClient" title="Quitar cliente" style="width:26px;height:26px;">&times;</button>
+                        </div>
+                    `;
+                    clientDebtEl.querySelector('#btnPosClearClient')?.addEventListener('click', () => {
+                        state.posSelectedClientId = '';
+                        clientSelectEl.value = '';
+                        renderPosClientsUI();
+                    });
+                    clientDebtEl.querySelector('#btnPosQuickAbono')?.addEventListener('click', () => {
+                        openAbonoModal(selCli, null, async () => {
+                            const refreshed = await get('api/clientes.php');
+                            state.posClients = refreshed.clientes || [];
+                            renderPosClientsUI();
+                        });
+                    });
+                } else {
+                    clientDebtEl.style.display = 'none';
+                }
+            }
+        };
+
+        clientSearchEl?.addEventListener('input', renderPosClientsUI);
+        clientSelectEl?.addEventListener('change', () => {
+            state.posSelectedClientId = clientSelectEl.value || '';
+            renderPosClientsUI();
+        });
+        document.getElementById('btnPosNewClient')?.addEventListener('click', () => {
+            openQuickClientModal(async (created) => {
+                if (created?.id) {
+                    state.posClients.unshift(created);
+                    state.posSelectedClientId = String(created.id);
+                    renderPosClientsUI();
+                }
+            });
+        });
+
+        renderPosClientsUI();
         renderPaySlots();
         renderCatalog();
         renderCart();
@@ -1320,10 +1497,14 @@ window.initRopaApp = () => {
     }
 
     async function renderCaja(container) {
-        const data = await get('api/caja.php');
+        const [data, cliRes] = await Promise.all([
+            get('api/caja.php'),
+            get('api/clientes.php').catch(() => ({ clientes: [] }))
+        ]);
         state.cajaAbierta = data.caja_abierta;
         await refreshCajaBadge();
         const historial = data.historial || [];
+        let cajaClientes = cliRes.clientes || [];
 
         let activeHtml = '';
         if (!state.cajaAbierta) {
@@ -1442,8 +1623,31 @@ window.initRopaApp = () => {
             `;
         }
 
+        const quickClientsCajaHtml = `
+            <div class="ui-card" id="cajaQuickClientsCard">
+                <div class="card-head" style="flex-wrap:wrap;gap:8px;">
+                    <h3>${ico('clientes_credito', 16)} ACCESO RÁPIDO: CLIENTES Y DEUDORES</h3>
+                    <div class="toolbar-group">
+                        <input type="search" id="cajaCliSearch" class="ui-input sm" placeholder="Buscar cliente o teléfono..." style="width:210px;">
+                        <select id="cajaCliFilter" class="ui-select sm" style="width:140px;">
+                            <option value="ALL">Todos</option>
+                            <option value="DEBT">Solo con deuda</option>
+                        </select>
+                        <button type="button" class="ui-btn primary sm" id="btnCajaNewClient">${ico('plus', 14)} Nuevo cliente (opcional)</button>
+                    </div>
+                </div>
+                <div class="table-wrap">
+                    <table class="ui-table">
+                        <thead><tr><th>Cliente</th><th>Teléfono</th><th>Deuda</th><th>Acciones rápidas</th></tr></thead>
+                        <tbody id="cajaCliBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        `;
+
         container.innerHTML = `
             ${activeHtml}
+            ${quickClientsCajaHtml}
             ${isAdmin ? `
             <div class="ui-card">
                 <div class="card-head">
@@ -1620,6 +1824,60 @@ window.initRopaApp = () => {
                 });
             });
         }
+
+        const drawCajaClientes = () => {
+            const tbody = document.getElementById('cajaCliBody');
+            if (!tbody) return;
+            const q = (document.getElementById('cajaCliSearch')?.value || '').trim().toLowerCase();
+            const fMode = document.getElementById('cajaCliFilter')?.value || 'ALL';
+            const list = [...cajaClientes]
+                .sort((a, b) => Number(b.deuda_actual || 0) - Number(a.deuda_actual || 0))
+                .filter(c => {
+                    if (fMode === 'DEBT' && Number(c.deuda_actual || 0) <= 0) return false;
+                    if (!q) return true;
+                    return `${c.nombre_completo || ''} ${c.telefono || ''} ${c.documento_identidad || ''}`.toLowerCase().includes(q);
+                });
+            tbody.innerHTML = list.length ? list.map(c => {
+                const deuda = Number(c.deuda_actual || 0);
+                return `
+                    <tr>
+                        <td><strong>${esc(c.nombre_completo)}</strong>${c.documento_identidad ? `<br><small class="mono" style="color:var(--ui-muted);">${esc(c.documento_identidad)}</small>` : ''}</td>
+                        <td class="mono">${esc(c.telefono || '-')}</td>
+                        <td class="mono" style="color:${deuda > 0 ? 'var(--ui-warn)' : 'var(--ui-secondary)'};font-weight:700;">${deuda > 0 ? money(deuda) : 'Al día'}</td>
+                        <td>
+                            <div class="toolbar-group">
+                                <button type="button" class="ui-btn xs primary btn-caja-sell-cli" data-id="${esc(c.id)}">${ico('ventas', 12)} Vender</button>
+                                ${deuda > 0 ? `<button type="button" class="ui-btn xs success btn-caja-abono-cli" data-id="${esc(c.id)}">${ico('wallet', 12)} Abonar</button>` : ''}
+                            </div>
+                        </td>
+                    </tr>`;
+            }).join('') : `<tr><td colspan="4" class="mono" style="text-align:center;color:var(--ui-muted);">No hay clientes registrados que coincidan.</td></tr>`;
+
+            tbody.querySelectorAll('.btn-caja-sell-cli').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    state.posSelectedClientId = String(btn.dataset.id);
+                    navigate('ventas');
+                });
+            });
+            tbody.querySelectorAll('.btn-caja-abono-cli').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const cli = cajaClientes.find(x => String(x.id) === String(btn.dataset.id));
+                    if (cli) openAbonoModal(cli, null, () => renderCaja(container));
+                });
+            });
+        };
+
+        document.getElementById('cajaCliSearch')?.addEventListener('input', drawCajaClientes);
+        document.getElementById('cajaCliFilter')?.addEventListener('change', drawCajaClientes);
+        document.getElementById('btnCajaNewClient')?.addEventListener('click', () => {
+            openQuickClientModal(async (created) => {
+                if (created?.id) {
+                    cajaClientes.unshift(created);
+                    drawCajaClientes();
+                }
+            });
+        });
+        drawCajaClientes();
     }
 
     async function renderClientes(container) {
@@ -1830,6 +2088,9 @@ window.initRopaApp = () => {
     }
 
     function openClientModal(cli, container) {
+        const defCountry = window.PhoneFormatter
+            ? window.PhoneFormatter.detectCountry(cli?.telefono || '', storeDefaultCountry())
+            : 'PE';
         openModal(cli ? 'EDITAR CLIENTE A CREDITO' : 'NUEVO CLIENTE A CREDITO (FIADO)', `
             <form id="formClient">
                 <div class="form-grid">
@@ -1839,7 +2100,10 @@ window.initRopaApp = () => {
                     </div>
                     <div class="form-group">
                         <label>Numero de Telefono * (Obligatorio)</label>
-                        <input type="tel" id="fcTelefono" class="ui-input mono" value="${esc(cli?.telefono || '')}" placeholder="999888777" required>
+                        <div class="phone-input-group">
+                            <select id="fcTelCountry" class="ui-select mono phone-country-sel">${window.PhoneFormatter ? window.PhoneFormatter.renderCountryOptions(defCountry) : '<option value="PE">PE +51</option>'}</select>
+                            <input type="tel" id="fcTelefono" class="ui-input mono" value="${esc(cli?.telefono || '')}" autocomplete="tel" required>
+                        </div>
                     </div>
                     <div class="form-group">
                         <label>DNI / Documento</label>
@@ -1870,12 +2134,21 @@ window.initRopaApp = () => {
                 <button type="submit" class="ui-btn primary full">${cli ? 'GUARDAR CAMBIOS' : 'REGISTRAR CLIENTE'}</button>
             </form>
         `, () => {
+            const fcTelEl = document.getElementById('fcTelefono');
+            const fcSelEl = document.getElementById('fcTelCountry');
+            window.PhoneFormatter?.bindInput(fcTelEl, () => fcSelEl.value, fcSelEl);
             document.getElementById('formClient').addEventListener('submit', async (e) => {
                 e.preventDefault();
+                const telVal = fcTelEl.value.trim();
+                if (window.PhoneFormatter && !window.PhoneFormatter.isValid(telVal, fcSelEl.value, false)) {
+                    toast(window.PhoneFormatter.validationMessage(fcSelEl.value), 'error');
+                    fcTelEl.focus();
+                    return;
+                }
                 const payload = {
                     id: cli?.id,
                     nombre_completo: document.getElementById('fcNombre').value.trim(),
-                    telefono: document.getElementById('fcTelefono').value.trim(),
+                    telefono: telVal,
                     documento_identidad: document.getElementById('fcDoc').value.trim(),
                     limite_credito: Number(document.getElementById('fcLimite').value || 0),
                     dia_corte_mes: Number(document.getElementById('fcCorte').value || 30),
@@ -1890,13 +2163,14 @@ window.initRopaApp = () => {
                     else await post('api/clientes.php', payload);
                     toast('Cliente guardado correctamente.', 'success');
                     closeModal();
-                    await renderClientes(container);
+                    if (typeof onDone === 'function') await onDone();
+                    else if (container) await renderClientes(container);
                 } catch (err) { toast(err.message, 'error'); }
             });
         });
     }
 
-    function openAbonoModal(cli, container) {
+    function openAbonoModal(cli, container, onDone = null) {
         if (!cli) return;
         openModal(`REGISTRAR ABONO // ${cli.nombre_completo}`, `
             <div class="ui-alert ok mono">
@@ -2414,25 +2688,24 @@ window.initRopaApp = () => {
         container.innerHTML = `
             <div class="ui-card">
                 <div class="toolbar">
-                    <h3>${ico('lotes', 16)} CONTROL DE LOTES DE BODEGA (ORDEN FEFO)</h3>
+                    <h3>${ico('lotes', 16)} INGRESOS Y COLECCIONES DE PRENDAS</h3>
                     <div class="toolbar-group">
-                        <button class="ui-btn primary" id="btnNewLote">${ico('plus', 15)} Ingresar Nuevo Lote</button>
+                        <button class="ui-btn primary" id="btnNewLote">${ico('plus', 15)} Ingresar Mercadería</button>
                         <a class="ui-btn sm" target="_blank" href="api/exportar.php?tipo=lotes&formato=pdf">${ico('pdf', 14)} PDF</a>
                         <a class="ui-btn sm success" href="api/exportar.php?tipo=lotes&formato=excel">${ico('excel', 14)} Excel</a>
                     </div>
                 </div>
                 <div class="table-wrap">
                     <table class="ui-table">
-                        <thead><tr><th>Lote</th><th>Producto</th><th>Fabricacion</th><th>Vencimiento</th><th>Inicial</th><th>Actual</th><th>Costo Unit.</th><th>Proveedor</th><th>Estado</th><th>Acciones</th></tr></thead>
+                        <thead><tr><th>Código</th><th>Prenda</th><th>Fecha Ingreso</th><th>Inicial</th><th>Actual</th><th>Costo Unit.</th><th>Proveedor</th><th>Estado</th><th>Acciones</th></tr></thead>
                         <tbody>
                             ${lotes.length ? lotes.map(l => {
-                                const cls = l.estado === 'ACTIVO' ? 'ok' : (l.estado === 'VENCIDO' ? 'danger' : 'warn');
+                                const cls = l.estado === 'ACTIVO' ? 'ok' : 'warn';
                                 return `
                                     <tr>
                                         <td class="mono"><strong>${esc(l.codigo_lote)}</strong></td>
                                         <td>${esc(l.productos?.nombre || '')}</td>
-                                        <td class="mono">${esc(l.fecha_fabricacion || '-')}</td>
-                                        <td class="mono">${esc(l.fecha_vencimiento || 'Sin venc.')}</td>
+                                        <td class="mono">${esc(l.fecha_fabricacion || String(l.creado_en || '').slice(0, 10) || '-')}</td>
                                         <td class="mono">${l.cantidad_inicial}</td>
                                         <td class="mono" style="font-weight:700;">${l.cantidad_actual}</td>
                                         <td class="mono">${money(l.costo_unitario)}</td>
@@ -2447,7 +2720,7 @@ window.initRopaApp = () => {
                                         </td>
                                     </tr>
                                 `;
-                            }).join('') : '<tr><td colspan="10" class="mono">Sin lotes registrados.</td></tr>'}
+                            }).join('') : '<tr><td colspan="9" class="mono">Sin ingresos registrados.</td></tr>'}
                         </tbody>
                     </table>
                 </div>
@@ -2478,17 +2751,13 @@ window.initRopaApp = () => {
                             <input type="number" id="flCosto" class="ui-input mono" min="0" step="0.01" required>
                         </div>
                         <div class="form-group">
-                            <label>Fecha Fabricacion</label>
-                            <input type="date" id="flFab" class="ui-input mono">
+                            <label>Fecha de Ingreso / Colección</label>
+                            <input type="date" id="flFab" class="ui-input mono" value="${new Date().toISOString().slice(0,10)}">
                         </div>
                         <div class="form-group">
-                            <label>Fecha Vencimiento</label>
-                            <input type="date" id="flVenc" class="ui-input mono" required>
+                            <label>Proveedor / Taller</label>
+                            <input type="text" id="flProv" class="ui-input" placeholder="Ej. Gamarra / Taller Textil / Mayorista">
                         </div>
-                    </div>
-                    <div class="form-group">
-                        <label>Proveedor / Distribuidor</label>
-                        <input type="text" id="flProv" class="ui-input" placeholder="Ej. Alicorp / Backus / Mayorista">
                     </div>
                     <button type="submit" class="ui-btn primary full">${ico('check', 15)} REGISTRAR INGRESO DE LOTE</button>
                 </form>
@@ -2506,7 +2775,7 @@ window.initRopaApp = () => {
                             cantidad: Number(document.getElementById('flCant').value),
                             costo_unitario: Number(document.getElementById('flCosto').value),
                             fecha_fabricacion: document.getElementById('flFab').value || null,
-                            fecha_vencimiento: document.getElementById('flVenc').value || null,
+                            fecha_vencimiento: null,
                             proveedor: document.getElementById('flProv').value.trim()
                         });
                         toast('Lote ingresado y Kardex actualizado.', 'success');
@@ -2527,15 +2796,14 @@ window.initRopaApp = () => {
                             <div class="form-group"><label>Codigo Lote</label><input type="text" id="elCodigo" class="ui-input mono" value="${esc(l.codigo_lote)}" required></div>
                             <div class="form-group"><label>Estado</label>
                                 <select id="elEstado" class="ui-select">
-                                    ${['ACTIVO', 'VENCIDO', 'AGOTADO', 'RETIRADO'].map(s => `<option value="${s}" ${l.estado === s ? 'selected' : ''}>${s}</option>`).join('')}
+                                    ${['ACTIVO', 'AGOTADO', 'RETIRADO'].map(s => `<option value="${s}" ${l.estado === s ? 'selected' : ''}>${s}</option>`).join('')}
                                 </select>
                             </div>
                             <div class="form-group"><label>Cantidad Inicial</label><input type="number" id="elIni" class="ui-input mono" value="${l.cantidad_inicial}" min="0" step="0.1"></div>
                             <div class="form-group"><label>Cantidad Actual (Sync Stock)</label><input type="number" id="elAct" class="ui-input mono" value="${l.cantidad_actual}" min="0" step="0.1"></div>
                             <div class="form-group"><label>Costo Unitario</label><input type="number" id="elCosto" class="ui-input mono" value="${l.costo_unitario}" min="0" step="0.01"></div>
                             <div class="form-group"><label>Proveedor</label><input type="text" id="elProv" class="ui-input" value="${esc(l.proveedor || '')}"></div>
-                            <div class="form-group"><label>Fecha Fabricacion</label><input type="date" id="elFab" class="ui-input mono" value="${esc(l.fecha_fabricacion || '')}"></div>
-                            <div class="form-group"><label>Fecha Vencimiento</label><input type="date" id="elVenc" class="ui-input mono" value="${esc(l.fecha_vencimiento || '')}"></div>
+                            <div class="form-group"><label>Fecha de Ingreso</label><input type="date" id="elFab" class="ui-input mono" value="${esc(l.fecha_fabricacion || '')}"></div>
                         </div>
                         <button type="submit" class="ui-btn primary full">GUARDAR CAMBIOS DEL LOTE</button>
                     </form>
@@ -2552,7 +2820,7 @@ window.initRopaApp = () => {
                                 costo_unitario: Number(document.getElementById('elCosto').value),
                                 proveedor: document.getElementById('elProv').value.trim(),
                                 fecha_fabricacion: document.getElementById('elFab').value || null,
-                                fecha_vencimiento: document.getElementById('elVenc').value || null
+                                fecha_vencimiento: null
                             });
                             toast('Lote actualizado.', 'success');
                             closeModal();
@@ -2610,7 +2878,7 @@ window.initRopaApp = () => {
                             <option value="SALIDA_VENTA">SALIDA_VENTA</option>
                             <option value="AJUSTE_POSITIVO">AJUSTE_POSITIVO</option>
                             <option value="AJUSTE_NEGATIVO">AJUSTE_NEGATIVO</option>
-                            <option value="MERMA_VENCIMIENTO">MERMA_VENCIMIENTO</option>
+                            <option value="MERMA_VENCIMIENTO">MERMA / PRENDA DAÑADA</option>
                             <option value="DEVOLUCION">DEVOLUCION</option>
                         </select>
                         <input type="date" id="kxDesde" class="ui-input mono" value="${firstDay}" style="width:145px;">
@@ -2722,7 +2990,7 @@ window.initRopaApp = () => {
                         <div class="form-group">
                             <label>Tipo de Movimiento *</label>
                             <select id="akTipo" class="ui-select">
-                                <option value="MERMA_VENCIMIENTO">MERMA POR VENCIMIENTO / DANO</option>
+                                <option value="MERMA_VENCIMIENTO">MERMA / PRENDA DAÑADA O FALLA</option>
                                 <option value="AJUSTE_NEGATIVO">AJUSTE NEGATIVO (Faltante)</option>
                                 <option value="AJUSTE_POSITIVO">AJUSTE POSITIVO (Sobrante)</option>
                                 <option value="DEVOLUCION">DEVOLUCION DE CLIENTE</option>
@@ -2739,7 +3007,7 @@ window.initRopaApp = () => {
                     </div>
                     <div class="form-group">
                         <label>Motivo / Justificacion *</label>
-                        <input type="text" id="akMotivo" class="ui-input" placeholder="Ej. Producto vencido en anaquel" required>
+                        <input type="text" id="akMotivo" class="ui-input" placeholder="Ej. Prenda con falla de costura o daño" required>
                     </div>
                     <button type="submit" class="ui-btn warn full">APLICAR MOVIMIENTO EN KARDEX</button>
                 </form>
@@ -2863,8 +3131,8 @@ window.initRopaApp = () => {
         const today = new Date().toISOString().slice(0, 10);
         const firstDay = today.slice(0, 8) + '01';
         const cards = [
-            ['inventario', 'inventario', 'Inventario Valorizado & Vencimientos', 'Stock actual, precios compra/venta, margen y alertas FEFO.'],
-            ['lotes', 'lotes', 'Control de Lotes de Bodega', 'Trazabilidad por lote, proveedor, fabricacion y caducidad.'],
+            ['inventario', 'inventario', 'Inventario Valorizado de Prendas', 'Stock actual, tallas, colores, precios compra/venta y margen.'],
+            ['lotes', 'lotes', 'Ingresos y Colecciones', 'Trazabilidad por ingreso, proveedor, fecha y costo unitario.'],
             ['kardex', 'kardex', 'Kardex Valorizado por Fechas', 'Todas las entradas, salidas por venta, ajustes y mermas.'],
             ['fiados_cartera', 'clientes_credito', 'Cartera Fiado (Saldos Fin de Mes)', 'Deuda total acumulada por cliente, consumos y abonos del mes.'],
             ['fiados_fechas', 'ventas', 'Compras al Fiado por Fechas', 'Detalle cronologico de creditos otorgados en el periodo.'],
@@ -3038,7 +3306,6 @@ window.initRopaApp = () => {
                                     <option value="spacious" ${c.densidad_ui === 'spacious' ? 'selected' : ''}>Amplia</option>
                                 </select>
                             </div>
-                            <div class="form-group"><label>Dias Alerta Vencimiento</label><input type="number" id="uiDiasVenc" class="ui-input mono" value="${c.alerta_vencimiento_dias || 30}" min="1"></div>
                         </div>
 
                         <div style="border-top:1px solid var(--ui-border);padding-top:14px;margin-top:10px;">
@@ -3046,7 +3313,7 @@ window.initRopaApp = () => {
                             <div class="form-grid">
                                 <div class="form-group"><label>Nombre de Local / Bodega</label><input type="text" id="uiNombre" class="ui-input" value="${esc(c.nombre_bodega || '')}"></div>
                                 <div class="form-group"><label>RUC</label><input type="text" id="uiRuc" class="ui-input mono" value="${esc(c.ruc || '')}"></div>
-                                <div class="form-group"><label>Telefono</label><input type="text" id="uiTel" class="ui-input mono" value="${esc(c.telefono || '')}"></div>
+                                <div class="form-group"><label>Teléfono</label><div class="phone-input-group"><select id="uiTelCountry" class="ui-select mono phone-country-sel">${window.PhoneFormatter ? window.PhoneFormatter.renderCountryOptions(window.PhoneFormatter.detectCountry(c.telefono || '', window.PhoneFormatter.countryFromCurrency(c.moneda || 'PEN'))) : '<option value="PE">PE +51</option>'}</select><input type="tel" id="uiTel" class="ui-input mono" value="${esc(c.telefono || '')}" autocomplete="tel"></div></div>
                                 <div class="form-group"><label>Direccion</label><input type="text" id="uiDir" class="ui-input" value="${esc(c.direccion || '')}"></div>
                                 <div class="form-group"><label>Lema</label><input type="text" id="uiLema" class="ui-input" value="${esc(c.lema || '')}"></div>
                                 <div class="form-group"><label>Moneda activa</label><select id="uiMonedaAdv" class="ui-select">${CURRENCIES.map(cur => `<option value="${cur.code}" ${(c.moneda || 'PEN') === cur.code ? 'selected' : ''}>${esc(cur.label)}</option>`).join('')}</select></div>
@@ -3400,7 +3667,7 @@ window.initRopaApp = () => {
                 color_fondo: document.getElementById('uiFondo')?.value || fallbackMode.color_fondo,
                 color_panel: document.getElementById('uiPanel').value,
                 color_texto: state.ui.color_texto || fallbackMode.color_texto,
-                alerta_vencimiento_dias: Number(document.getElementById('uiDiasVenc').value || 30),
+                alerta_vencimiento_dias: 0,
                 logo_base64: logoBase64,
                 yape_qr_base64: yapeQrBase64,
                 remove_yape_qr: removeYapeQr
@@ -3444,6 +3711,10 @@ window.initRopaApp = () => {
 
         const monSel1 = document.getElementById('uiMonedaSelect');
         const monSel2 = document.getElementById('uiMonedaAdv');
+        const uiTelEl = document.getElementById('uiTel');
+        const uiTelCountryEl = document.getElementById('uiTelCountry');
+        window.PhoneFormatter?.bindInput(uiTelEl, () => uiTelCountryEl?.value || storeDefaultCountry(), uiTelCountryEl);
+
         const syncMon = (val) => {
             if (monSel1) monSel1.value = val;
             if (monSel2) monSel2.value = val;
@@ -3452,6 +3723,13 @@ window.initRopaApp = () => {
             if (window.APP_BOOT?.ui) {
                 window.APP_BOOT.ui.moneda = val;
                 window.APP_BOOT.ui.simbolo_moneda = state.ui.simbolo_moneda;
+            }
+            if (window.PhoneFormatter && uiTelCountryEl) {
+                const mapped = window.PhoneFormatter.countryFromCurrency(val);
+                if (uiTelCountryEl.value !== mapped) {
+                    uiTelCountryEl.value = mapped;
+                    uiTelCountryEl.dispatchEvent(new Event('change'));
+                }
             }
         };
         monSel1?.addEventListener('change', (e) => syncMon(e.target.value));
@@ -3474,6 +3752,11 @@ window.initRopaApp = () => {
 
         document.getElementById('formPersonalizacion').addEventListener('submit', async (e) => {
             e.preventDefault();
+            if (window.PhoneFormatter && uiTelEl && uiTelCountryEl && !window.PhoneFormatter.isValid(uiTelEl.value.trim(), uiTelCountryEl.value, true)) {
+                toast(window.PhoneFormatter.validationMessage(uiTelCountryEl.value), 'error');
+                uiTelEl.focus();
+                return;
+            }
             try {
                 const res = await post('api/personalizacion.php', collect());
                 applyTheme(res.config || collect());
