@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="./style.css?v=20261209f">
+    <link rel="stylesheet" href="./style.css?v=20261209g">
     <link rel="icon" type="image/svg+xml" href="assets/img/favicon-pos.svg">
     <link rel="manifest" href="manifest.json">
     <title>Tiendas // AF SYSTEM</title>
@@ -97,15 +97,15 @@
             document.write('<script src="https://unpkg.com/@supabase/supabase-js@2"><\/script>');
         }
     </script>
-    <script src="assets/js/supabase-config.js?v=20261209f"></script>
-    <script src="assets/js/crypto-vault.js?v=20261209f"></script>
-    <script src="assets/js/ia-engine.js?v=20261209f"></script>
-    <script src="assets/js/cloud-engine.js?v=20261209f"></script>
-    <script src="assets/js/pdf-export.js?v=20261209f"></script>
-    <script src="assets/js/icons.js?v=20261209f"></script>
-    <script src="assets/js/api.js?v=20261209f"></script>
-    <script src="assets/js/camera-optimizer.js?v=20261209f"></script>
-    <script src="assets/js/phone-format.js?v=20261209f"></script>
+    <script src="assets/js/supabase-config.js?v=20261209g"></script>
+    <script src="assets/js/crypto-vault.js?v=20261209g"></script>
+    <script src="assets/js/ia-engine.js?v=20261209g"></script>
+    <script src="assets/js/cloud-engine.js?v=20261209g"></script>
+    <script src="assets/js/pdf-export.js?v=20261209g"></script>
+    <script src="assets/js/icons.js?v=20261209g"></script>
+    <script src="assets/js/api.js?v=20261209g"></script>
+    <script src="assets/js/camera-optimizer.js?v=20261209g"></script>
+    <script src="assets/js/phone-format.js?v=20261209g"></script>
     <script>
         (async () => {
             if (window.CloudEngine.isCloudMode()) { try { await window.CloudEngine.syncSupabaseSession('admin'); } catch (ex) { document.getElementById('storesGrid').innerHTML = `<div class="ui-card" style="grid-column:1 / -1;text-align:center;padding:28px;"><div class="ui-alert danger" style="margin-bottom:12px;">${window.AppAPI.esc(ex.message || 'Error de acceso')}</div><a href="login_admin.html" class="ui-btn primary sm">Volver al inicio</a></div>`; return; } }
@@ -281,45 +281,43 @@
                 });
             });
 
-            function openStoreForm(store = null) {
+            function openStoreForm() {
                 let logoBase64 = '', yapeQrBase64 = '', removeYapeQr = false;
                 const defaultCountry = window.PhoneFormatter
-                    ? window.PhoneFormatter.detectCountry(store?.telefono || '', window.PhoneFormatter.countryFromCurrency(store?.moneda || 'PEN'))
+                    ? window.PhoneFormatter.countryFromCurrency('PEN')
                     : 'PE';
-                openModal(store ? `Editar tienda // ${store.nombre}` : 'Nueva tienda', `
+                openModal('Nueva tienda', `
                     <form id="formStore">
-                        ${store?.codigo_acceso ? `<div class="store-code-banner" style="margin-bottom:12px;"><div><small style="color:var(--ui-muted);display:block;font-size:11px;">ID especial</small><strong class="mono" style="font-size:16px;color:var(--ui-primary);">${esc(store.codigo_acceso)}</strong></div><button type="button" class="ui-btn ghost xs" id="btnCopyModalCode">Copiar ID</button></div>` : ''}
                         <div class="form-grid">
-                            <div class="form-group"><label>Nombre de la tienda *</label><input type="text" id="stNombre" class="ui-input" value="${esc(store?.nombre || '')}" placeholder="Ej: Boutique Centro" required></div>
+                            <div class="form-group"><label>Nombre de la tienda *</label><input type="text" id="stNombre" class="ui-input" placeholder="Ej: Boutique Centro" required></div>
                             <div class="form-group">
-                                <label>${store ? 'Nueva contraseña de tienda (opcional)' : 'Contraseña de la tienda * (Obligatoria)'}</label>
-                                <input type="password" id="stPassword" class="ui-input mono" placeholder="Mínimo 4 caracteres" ${store ? '' : 'required'} minlength="4" autocomplete="new-password">
+                                <label>Contraseña de la tienda * (Obligatoria)</label>
+                                <input type="password" id="stPassword" class="ui-input mono" placeholder="Mínimo 4 caracteres" required minlength="4" autocomplete="new-password">
                             </div>
                             <div class="form-group"><label>Moneda / País de la tienda</label>
                                 <select id="stMoneda" class="ui-select">
-                                    ${[['PEN','S/ — Perú (PEN)'],['CLP','CLP$ — Chile (CLP)'],['USD','$ — Dólares (USD)'],['EUR','€ — Euros (EUR)'],['MXN','MX$ — México (MXN)'],['COP','COP$ — Colombia (COP)'],['ARS','ARS$ — Argentina (ARS)'],['BOB','Bs — Bolivia (BOB)'],['BRL','R$ — Brasil (BRL)'],['GBP','£ — Reino Unido (GBP)']].map(([c,l]) => `<option value="${c}" ${(store?.moneda || 'PEN') === c ? 'selected' : ''}>${l}</option>`).join('')}
+                                    ${[['PEN','S/ — Perú (PEN)'],['CLP','CLP$ — Chile (CLP)'],['USD','$ — Dólares (USD)'],['EUR','€ — Euros (EUR)'],['MXN','MX$ — México (MXN)'],['COP','COP$ — Colombia (COP)'],['ARS','ARS$ — Argentina (ARS)'],['BOB','Bs — Bolivia (BOB)'],['BRL','R$ — Brasil (BRL)'],['GBP','£ — Reino Unido (GBP)']].map(([c,l]) => `<option value="${c}" ${'PEN' === c ? 'selected' : ''}>${l}</option>`).join('')}
                                 </select>
                             </div>
                             <div class="form-group">
                                 <label>Teléfono</label>
                                 <div class="phone-input-group">
                                     <select id="stTelCountry" class="ui-select mono phone-country-sel">${window.PhoneFormatter ? window.PhoneFormatter.renderCountryOptions(defaultCountry) : '<option value="PE">PE +51</option>'}</select>
-                                    <input type="tel" id="stTel" class="ui-input mono" value="${esc(store?.telefono || '')}" autocomplete="tel">
+                                    <input type="tel" id="stTel" class="ui-input mono" autocomplete="tel">
                                 </div>
                             </div>
-                            <div class="form-group"><label>RUC</label><input type="text" id="stRuc" class="ui-input mono" value="${esc(store?.ruc || '')}"></div>
-                            <div class="form-group"><label>Dirección</label><input type="text" id="stDir" class="ui-input" value="${esc(store?.direccion || '')}"></div>
-                            <div class="form-group"><label>Color principal</label><input type="color" id="stColor" class="ui-input" value="${esc(store?.color_primario || '#f43f5e')}" style="height:42px;padding:4px;"></div>
+                            <div class="form-group"><label>RUC</label><input type="text" id="stRuc" class="ui-input mono"></div>
+                            <div class="form-group"><label>Dirección</label><input type="text" id="stDir" class="ui-input"></div>
+                            <div class="form-group"><label>Color principal</label><input type="color" id="stColor" class="ui-input" value="#f43f5e" style="height:42px;padding:4px;"></div>
                         </div>
-                        <label class="notif-setting-card" style="margin:10px 0;"><input type="checkbox" id="stReqAprob" ${(store ? store.requiere_aprobacion : true) ? 'checked' : ''}><span>Aprobar vendedores antes de ingresar (recomendado)</span></label>
+                        <label class="notif-setting-card" style="margin:10px 0;"><input type="checkbox" id="stReqAprob" checked><span>Aprobar vendedores antes de ingresar (recomendado)</span></label>
                         <div class="form-grid" style="margin-top:8px;">
                             <div class="form-group"><label>Logotipo interno (opcional)</label><div id="stLogoMount"></div></div>
                             <div class="form-group"><label>QR de Yape (para Vender)</label><div id="stYapeQrMount"></div></div>
                         </div>
-                        <button type="submit" class="ui-btn primary full" style="margin-top:12px;">${ico('check', 15)} ${store ? 'Guardar cambios' : 'Crear tienda'}</button>
+                        <button type="submit" class="ui-btn primary full" style="margin-top:12px;">${ico('check', 15)} Crear tienda</button>
                     </form>
                 `, () => {
-                    document.getElementById('btnCopyModalCode')?.addEventListener('click', () => copyText(store.codigo_acceso));
                     const telInp = document.getElementById('stTel');
                     const telSel = document.getElementById('stTelCountry');
                     const monSel = document.getElementById('stMoneda');
@@ -333,18 +331,14 @@
                             }
                         });
                     }
-                    window.CameraOptimizer?.mountWidget(document.getElementById('stLogoMount'), { initialUrl: store?.logo_url || '', maxDim: 400, onChange: (b) => { logoBase64 = b; } });
-                    window.CameraOptimizer?.mountWidget(document.getElementById('stYapeQrMount'), { initialUrl: store?.yape_qr_url || '', maxDim: 600, onChange: (b) => { yapeQrBase64 = b; removeYapeQr = false; } });
+                    window.CameraOptimizer?.mountWidget(document.getElementById('stLogoMount'), { initialUrl: '', maxDim: 400, onChange: (b) => { logoBase64 = b; } });
+                    window.CameraOptimizer?.mountWidget(document.getElementById('stYapeQrMount'), { initialUrl: '', maxDim: 600, onChange: (b) => { yapeQrBase64 = b; removeYapeQr = false; } });
                     document.getElementById('formStore').addEventListener('submit', async (e) => {
                         e.preventDefault();
                         const passVal = document.getElementById('stPassword').value.trim();
-                        if (!store && passVal.length < 4) {
+                        if (passVal.length < 4) {
                             toast('Debes poner una contraseña obligatoria de al menos 4 caracteres.', 'error');
                             document.getElementById('stPassword').focus();
-                            return;
-                        }
-                        if (store && passVal.length > 0 && passVal.length < 4) {
-                            toast('La nueva contraseña debe tener al menos 4 caracteres.', 'error');
                             return;
                         }
                         const telVal = telInp.value.trim();
@@ -354,18 +348,23 @@
                             return;
                         }
                         const payload = {
-                            id: store?.id, nombre: document.getElementById('stNombre').value.trim(),
+                            nombre: document.getElementById('stNombre').value.trim(),
                             password: passVal,
-                            ruc: document.getElementById('stRuc').value.trim(), telefono: telVal,
-                            direccion: document.getElementById('stDir').value.trim(), moneda: monSel.value,
-                            color_primario: document.getElementById('stColor').value, requiere_aprobacion: document.getElementById('stReqAprob').checked,
-                            logo_base64: logoBase64, yape_qr_base64: yapeQrBase64, remove_yape_qr: removeYapeQr
+                            ruc: document.getElementById('stRuc').value.trim(),
+                            telefono: telVal,
+                            direccion: document.getElementById('stDir').value.trim(),
+                            moneda: monSel.value,
+                            color_primario: document.getElementById('stColor').value,
+                            requiere_aprobacion: document.getElementById('stReqAprob').checked,
+                            logo_base64: logoBase64,
+                            yape_qr_base64: yapeQrBase64,
+                            remove_yape_qr: removeYapeQr
                         };
                         try {
-                            if (store) await put('api/tiendas.php', payload);
-                            else await post('api/tiendas.php', payload);
-                            toast(store ? 'Tienda actualizada.' : 'Tienda creada correctamente.', 'success');
-                            closeModal(); await loadStores();
+                            await post('api/tiendas.php', payload);
+                            toast('Tienda creada correctamente.', 'success');
+                            closeModal();
+                            await loadStores();
                         } catch (err) { toast(err.message, 'error'); }
                     });
                 });
