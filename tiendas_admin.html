@@ -46,18 +46,29 @@
             </div>
         </div>
 
+        <div id="licenseStatusCard" class="ui-card" style="display:none;margin-bottom:14px;border-color:rgba(16,185,129,0.45);">
+            <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
+                <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                    <span class="badge ok">LICENCIA ACTIVA</span>
+                    <span class="mono" id="licActiveInfo" style="font-size:13px;color:var(--ui-text);"></span>
+                </div>
+                <button type="button" class="ui-btn ghost sm" id="btnToggleExtendLic">+ Sumar mes / año</button>
+            </div>
+        </div>
+
         <div id="licenseGateCard" class="ui-card" style="display:none;border-color:color-mix(in srgb, var(--ui-primary) 60%, var(--ui-border));margin-bottom:16px;">
             <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;">
                 <div style="flex:1;min-width:240px;">
-                    <span class="badge warn" style="margin-bottom:6px;display:inline-flex;">LICENCIA REQUERIDA</span>
-                    <h2 style="font-size:18px;margin:4px 0 4px;">Activa tu cuenta de Administrador</h2>
-                    <p style="font-size:13px;color:var(--ui-muted);margin:0;">
-                        Tu cuenta <strong id="licGateEmail" style="color:var(--ui-text);"></strong> aún no tiene licencia activa.
-                        Ingresa la <strong>clave temporal de 5 minutos</strong> del proveedor para desbloquear esta cuenta <strong>para siempre</strong> y poder crear tus tiendas.
+                    <span class="badge danger" id="licGateBadge" style="margin-bottom:6px;display:inline-flex;">LICENCIA REQUERIDA O VENCIDA</span>
+                    <h2 id="licGateTitle" style="font-size:18px;margin:4px 0 4px;">Activa o renueva tu licencia</h2>
+                    <p id="licGateDesc" style="font-size:13px;color:var(--ui-muted);margin:0;">
+                        Tu cuenta <strong id="licGateEmail" style="color:var(--ui-text);"></strong> no tiene licencia vigente.
+                        No podrás ingresar ni crear tiendas hasta activar una clave <strong>Mensual (30 días)</strong> o <strong>Anual (365 días)</strong>.
+                        Si ya tienes días activos, los nuevos días se suman automáticamente.
                     </p>
                 </div>
                 <form id="formActivateLicense" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;flex:1;min-width:260px;max-width:440px;">
-                    <input type="text" id="inpLicenseKey" class="ui-input mono" placeholder="ROPA-XXXX-XXXX" style="flex:1;text-transform:uppercase;letter-spacing:0.08em;font-size:15px;" required autocomplete="off">
+                    <input type="text" id="inpLicenseKey" class="ui-input mono" placeholder="AFMS-XXXX-XXXX" style="flex:1;text-transform:uppercase;letter-spacing:0.08em;font-size:15px;" required autocomplete="off">
                     <button type="submit" id="btnActivateLic" class="ui-btn primary">Activar</button>
                 </form>
             </div>
@@ -94,6 +105,7 @@
     <script src="assets/js/icons.js"></script>
     <script src="assets/js/api.js"></script>
     <script src="assets/js/camera-optimizer.js"></script>
+    <script src="assets/js/phone-format.js"></script>
     <script>
         (async () => {
             if (window.CloudEngine.isCloudMode()) { try { await window.CloudEngine.syncSupabaseSession('admin'); } catch (ex) { document.getElementById('storesGrid').innerHTML = `<div class="ui-card" style="grid-column:1 / -1;text-align:center;padding:28px;"><div class="ui-alert danger" style="margin-bottom:12px;">${window.AppAPI.esc(ex.message || 'Error de acceso')}</div><a href="login_admin.html" class="ui-btn primary sm">Volver al inicio</a></div>`; return; } }
@@ -114,6 +126,15 @@
             const ico = (n, s = 16) => window.AppIcons.get(n, s);
             let storesList = [];
             let hasActiveLicense = Boolean(u0.licencia_activa);
+            let licenseVenceEn = u0.licencia_vence_en || null;
+            let licenseDiasRest = Number(u0.dias_restantes || 0);
+            let showExtendBox = false;
+            const urlParams = new URLSearchParams(location.search);
+            if (urlParams.get('lic_blocked') === '1') {
+                setTimeout(() => toast('Acceso bloqueado: tu licencia venció o fue revocada.', 'error'), 250);
+            } else if (urlParams.get('pass_req') === '1') {
+                setTimeout(() => toast('Ingresa la contraseña de la tienda para continuar.', 'warn'), 250);
+            }
 
             document.getElementById('btnNewStore').innerHTML = `${ico('plus', 15)} Nueva tienda`;
             document.getElementById('btnLogoutStore').innerHTML = `${ico('logout', 14)} Salir`;
@@ -259,19 +280,32 @@
 
             function openStoreForm(store = null) {
                 let logoBase64 = '', yapeQrBase64 = '', removeYapeQr = false;
+                const defaultCountry = window.PhoneFormatter
+                    ? window.PhoneFormatter.detectCountry(store?.telefono || '', window.PhoneFormatter.countryFromCurrency(store?.moneda || 'PEN'))
+                    : 'PE';
                 openModal(store ? `Editar tienda // ${store.nombre}` : 'Nueva tienda', `
                     <form id="formStore">
                         ${store?.codigo_acceso ? `<div class="store-code-banner" style="margin-bottom:12px;"><div><small style="color:var(--ui-muted);display:block;font-size:11px;">ID especial</small><strong class="mono" style="font-size:16px;color:var(--ui-primary);">${esc(store.codigo_acceso)}</strong></div><button type="button" class="ui-btn ghost xs" id="btnCopyModalCode">Copiar ID</button></div>` : ''}
                         <div class="form-grid">
                             <div class="form-group"><label>Nombre de la tienda *</label><input type="text" id="stNombre" class="ui-input" value="${esc(store?.nombre || '')}" placeholder="Ej: Boutique Centro" required></div>
-                            <div class="form-group"><label>RUC</label><input type="text" id="stRuc" class="ui-input mono" value="${esc(store?.ruc || '')}"></div>
-                            <div class="form-group"><label>Teléfono</label><input type="tel" id="stTel" class="ui-input mono" value="${esc(store?.telefono || '')}"></div>
-                            <div class="form-group"><label>Dirección</label><input type="text" id="stDir" class="ui-input" value="${esc(store?.direccion || '')}"></div>
-                            <div class="form-group"><label>Moneda de la tienda</label>
+                            <div class="form-group">
+                                <label>${store ? 'Nueva contraseña de tienda (opcional)' : 'Contraseña de la tienda * (Obligatoria)'}</label>
+                                <input type="password" id="stPassword" class="ui-input mono" placeholder="Mínimo 4 caracteres" ${store ? '' : 'required'} minlength="4" autocomplete="new-password">
+                            </div>
+                            <div class="form-group"><label>Moneda / País de la tienda</label>
                                 <select id="stMoneda" class="ui-select">
-                                    ${[['PEN','S/ — Soles (PEN)'],['USD','$ — Dólares (USD)'],['EUR','€ — Euros (EUR)'],['CLP','CLP$ — Pesos Chilenos (CLP)'],['MXN','MX$ — Pesos Mexicanos (MXN)'],['COP','COP$ — Pesos Colombianos (COP)'],['ARS','ARS$ — Pesos Argentinos (ARS)'],['BOB','Bs — Bolivianos (BOB)'],['BRL','R$ — Reales (BRL)'],['GBP','£ — Libras (GBP)']].map(([c,l]) => `<option value="${c}" ${(store?.moneda || 'PEN') === c ? 'selected' : ''}>${l}</option>`).join('')}
+                                    ${[['PEN','S/ — Perú (PEN)'],['CLP','CLP$ — Chile (CLP)'],['USD','$ — Dólares (USD)'],['EUR','€ — Euros (EUR)'],['MXN','MX$ — México (MXN)'],['COP','COP$ — Colombia (COP)'],['ARS','ARS$ — Argentina (ARS)'],['BOB','Bs — Bolivia (BOB)'],['BRL','R$ — Brasil (BRL)'],['GBP','£ — Reino Unido (GBP)']].map(([c,l]) => `<option value="${c}" ${(store?.moneda || 'PEN') === c ? 'selected' : ''}>${l}</option>`).join('')}
                                 </select>
                             </div>
+                            <div class="form-group">
+                                <label>Teléfono</label>
+                                <div class="phone-input-group">
+                                    <select id="stTelCountry" class="ui-select mono phone-country-sel">${window.PhoneFormatter ? window.PhoneFormatter.renderCountryOptions(defaultCountry) : '<option value="PE">PE +51</option>'}</select>
+                                    <input type="tel" id="stTel" class="ui-input mono" value="${esc(store?.telefono || '')}" autocomplete="tel">
+                                </div>
+                            </div>
+                            <div class="form-group"><label>RUC</label><input type="text" id="stRuc" class="ui-input mono" value="${esc(store?.ruc || '')}"></div>
+                            <div class="form-group"><label>Dirección</label><input type="text" id="stDir" class="ui-input" value="${esc(store?.direccion || '')}"></div>
                             <div class="form-group"><label>Color principal</label><input type="color" id="stColor" class="ui-input" value="${esc(store?.color_primario || '#f43f5e')}" style="height:42px;padding:4px;"></div>
                         </div>
                         <label class="notif-setting-card" style="margin:10px 0;"><input type="checkbox" id="stReqAprob" ${store?.requiere_aprobacion ? 'checked' : ''}><span>Recibir solicitudes (aprobar vendedores antes de ingresar)</span></label>
@@ -283,14 +317,44 @@
                     </form>
                 `, () => {
                     document.getElementById('btnCopyModalCode')?.addEventListener('click', () => copyText(store.codigo_acceso));
+                    const telInp = document.getElementById('stTel');
+                    const telSel = document.getElementById('stTelCountry');
+                    const monSel = document.getElementById('stMoneda');
+                    if (window.PhoneFormatter) {
+                        window.PhoneFormatter.bindInput(telInp, () => telSel.value, telSel);
+                        monSel.addEventListener('change', () => {
+                            const mapped = window.PhoneFormatter.countryFromCurrency(monSel.value);
+                            if (telSel.value !== mapped) {
+                                telSel.value = mapped;
+                                telSel.dispatchEvent(new Event('change'));
+                            }
+                        });
+                    }
                     window.CameraOptimizer?.mountWidget(document.getElementById('stLogoMount'), { initialUrl: store?.logo_url || '', maxDim: 400, onChange: (b) => { logoBase64 = b; } });
                     window.CameraOptimizer?.mountWidget(document.getElementById('stYapeQrMount'), { initialUrl: store?.yape_qr_url || '', maxDim: 600, onChange: (b) => { yapeQrBase64 = b; removeYapeQr = false; } });
                     document.getElementById('formStore').addEventListener('submit', async (e) => {
                         e.preventDefault();
+                        const passVal = document.getElementById('stPassword').value.trim();
+                        if (!store && passVal.length < 4) {
+                            toast('Debes poner una contraseña obligatoria de al menos 4 caracteres.', 'error');
+                            document.getElementById('stPassword').focus();
+                            return;
+                        }
+                        if (store && passVal.length > 0 && passVal.length < 4) {
+                            toast('La nueva contraseña debe tener al menos 4 caracteres.', 'error');
+                            return;
+                        }
+                        const telVal = telInp.value.trim();
+                        if (window.PhoneFormatter && !window.PhoneFormatter.isValid(telVal, telSel.value, true)) {
+                            toast(window.PhoneFormatter.validationMessage(telSel.value), 'error');
+                            telInp.focus();
+                            return;
+                        }
                         const payload = {
                             id: store?.id, nombre: document.getElementById('stNombre').value.trim(),
-                            ruc: document.getElementById('stRuc').value.trim(), telefono: document.getElementById('stTel').value.trim(),
-                            direccion: document.getElementById('stDir').value.trim(), moneda: document.getElementById('stMoneda').value,
+                            password: passVal,
+                            ruc: document.getElementById('stRuc').value.trim(), telefono: telVal,
+                            direccion: document.getElementById('stDir').value.trim(), moneda: monSel.value,
                             color_primario: document.getElementById('stColor').value, requiere_aprobacion: document.getElementById('stReqAprob').checked,
                             logo_base64: logoBase64, yape_qr_base64: yapeQrBase64, remove_yape_qr: removeYapeQr
                         };
@@ -337,20 +401,49 @@
                                 </div>
                             </div>
                             <div class="store-actions" style="margin-top:10px;">
-                                <button type="button" class="ui-btn primary full btn-enter-store" data-id="${s.id}">${ico('check', 15)} Entrar</button>
+                                ${hasActiveLicense
+                                    ? `<button type="button" class="ui-btn primary full btn-enter-store" data-id="${s.id}">${ico('check', 15)} Entrar${s.tiene_password ? ' 🔒' : ''}</button>`
+                                    : `<button type="button" class="ui-btn danger full" disabled>Licencia vencida o revocada</button>`}
                                 <div class="toolbar-group" style="margin-top:8px;justify-content:space-between;">
-                                    <button type="button" class="ui-btn xs ${s.suspendida ? 'success' : 'warn'} btn-susp" data-id="${s.id}" data-susp="${s.suspendida ? '1' : '0'}">${s.suspendida ? 'Reactivar' : 'Suspender'}</button>
+                                    <button type="button" class="ui-btn xs ${s.suspendida ? 'success' : 'warn'} btn-susp" data-id="${s.id}" data-susp="${s.suspendida ? '1' : '0'}" ${hasActiveLicense ? '' : 'disabled'}>${s.suspendida ? 'Reactivar' : 'Suspender'}</button>
                                     <div style="display:flex;gap:6px;">
-                                        <button type="button" class="ui-btn xs ghost btn-edit" data-id="${s.id}">${ico('edit', 13)} Editar</button>
-                                        <button type="button" class="ui-btn xs danger btn-del" data-id="${s.id}">${ico('trash', 13)}</button>
+                                        <button type="button" class="ui-btn xs ghost btn-edit" data-id="${s.id}" ${hasActiveLicense ? '' : 'disabled'}>${ico('edit', 13)} Editar</button>
+                                        <button type="button" class="ui-btn xs danger btn-del" data-id="${s.id}" ${hasActiveLicense ? '' : 'disabled'}>${ico('trash', 13)}</button>
                                     </div>
                                 </div>
                             </div>
                         </div>`).join('');
                     grid.querySelectorAll('.btn-copy-code').forEach(b => b.addEventListener('click', () => copyText(b.dataset.code)));
                     grid.querySelectorAll('.btn-enter-store').forEach(b => b.addEventListener('click', async () => {
-                        await post('api/tiendas.php?action=seleccionar', { id: Number(b.dataset.id) });
-                        location.href = 'index_admin.html';
+                        if (!hasActiveLicense) {
+                            toast('No puedes entrar: tu licencia está vencida o revocada.', 'error');
+                            return;
+                        }
+                        const stObj = storesList.find(x => String(x.id) === String(b.dataset.id));
+                        const enterStore = async (password = '') => {
+                            try {
+                                await post('api/tiendas.php?action=seleccionar', { id: Number(b.dataset.id), password });
+                                location.href = 'index_admin.html';
+                            } catch (err) { toast(err.message, 'error'); }
+                        };
+                        if (stObj?.tiene_password && sessionStorage.getItem('af_store_unlocked_' + stObj.id) !== '1') {
+                            openModal(`Contraseña // ${stObj.nombre}`, `
+                                <form id="formUnlockStore">
+                                    <div class="form-group">
+                                        <label>Contraseña de la tienda</label>
+                                        <input type="password" id="inpUnlockPass" class="ui-input mono" placeholder="Ingresa la contraseña" required autofocus>
+                                    </div>
+                                    <button type="submit" class="ui-btn primary full" style="margin-top:10px;">Entrar a la tienda</button>
+                                </form>
+                            `, () => {
+                                document.getElementById('formUnlockStore').addEventListener('submit', async (e) => {
+                                    e.preventDefault();
+                                    await enterStore(document.getElementById('inpUnlockPass').value.trim());
+                                });
+                            });
+                            return;
+                        }
+                        await enterStore('');
                     }));
                     grid.querySelectorAll('.btn-edit').forEach(b => b.addEventListener('click', () => openStoreForm(storesList.find(x => String(x.id) === String(b.dataset.id)))));
                     grid.querySelectorAll('.btn-susp').forEach(b => b.addEventListener('click', async () => {
@@ -365,26 +458,58 @@
                 } catch (err) { if (!silent) toast(err.message, 'error'); }
             }
 
+            function fmtVence(iso) {
+                if (!iso) return '-';
+                const d = new Date(iso);
+                return Number.isNaN(d.getTime()) ? '-' : d.toLocaleDateString('es-PE', { day: '2-digit', month: '2-digit', year: 'numeric' });
+            }
+
             function renderLicenseGate() {
                 const gate = document.getElementById('licenseGateCard');
+                const stat = document.getElementById('licenseStatusCard');
+                const info = document.getElementById('licActiveInfo');
+                const badge = document.getElementById('licGateBadge');
+                const title = document.getElementById('licGateTitle');
                 const btnNew = document.getElementById('btnNewStore');
                 const mailEl = document.getElementById('licGateEmail');
                 if (mailEl) mailEl.textContent = u0.email || ('@' + (u0.username || 'admin'));
-                if (gate) gate.style.display = hasActiveLicense ? 'none' : 'block';
+                if (stat) stat.style.display = hasActiveLicense ? 'block' : 'none';
+                if (info && hasActiveLicense) {
+                    info.textContent = `${licenseDiasRest} día(s) restantes · Vence el ${fmtVence(licenseVenceEn)}`;
+                }
+                if (gate) gate.style.display = (!hasActiveLicense || showExtendBox) ? 'block' : 'none';
+                if (badge) {
+                    badge.className = hasActiveLicense ? 'badge info' : 'badge danger';
+                    badge.textContent = hasActiveLicense ? 'ACUMULAR MÁS TIEMPO' : 'LICENCIA VENCIDA O REQUERIDA';
+                }
+                if (title) {
+                    title.textContent = hasActiveLicense ? 'Sumar 1 mes o 1 año extra a tu licencia' : 'Activa o renueva tu licencia';
+                }
                 if (btnNew) {
                     btnNew.style.opacity = hasActiveLicense ? '1' : '0.55';
                     btnNew.title = hasActiveLicense ? 'Crear nueva tienda' : 'Activa tu licencia primero';
                 }
             }
 
+            document.getElementById('btnToggleExtendLic')?.addEventListener('click', () => {
+                showExtendBox = !showExtendBox;
+                renderLicenseGate();
+                if (showExtendBox) document.getElementById('inpLicenseKey')?.focus();
+            });
+
             async function refreshLicenseStatus() {
                 try {
                     const st = await get('api/licencias.php?action=estado');
                     const next = Boolean(st?.licencia_activa);
-                    if (next !== hasActiveLicense) {
-                        hasActiveLicense = next;
+                    const nextDias = Number(st?.dias_restantes || 0);
+                    const nextVence = st?.vence_en || null;
+                    const changed = next !== hasActiveLicense || nextDias !== licenseDiasRest || nextVence !== licenseVenceEn;
+                    hasActiveLicense = next;
+                    licenseDiasRest = nextDias;
+                    licenseVenceEn = nextVence;
+                    if (changed) {
                         renderLicenseGate();
-                        if (hasActiveLicense) toast('¡Tu licencia de por vida está activa!', 'success');
+                        await loadStores(true);
                     }
                 } catch (_) {}
             }
@@ -399,9 +524,12 @@
                 try {
                     const r = await post('api/licencias.php?action=activar', { clave: key });
                     hasActiveLicense = true;
+                    licenseDiasRest = Number(r.dias_restantes || 0);
+                    licenseVenceEn = r.licencia_vence_en || null;
+                    showExtendBox = false;
                     document.getElementById('inpLicenseKey').value = '';
                     renderLicenseGate();
-                    toast(r.message || '¡Licencia activada de por vida!', 'success');
+                    toast(r.message || '¡Licencia actualizada correctamente!', 'success');
                     await loadStores(true);
                 } catch (err) {
                     toast(err.message, 'error');

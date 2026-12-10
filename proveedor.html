@@ -88,9 +88,15 @@
         <div class="ui-card" style="margin-top:14px;">
             <div class="prov-key-box">
                 <div class="mono" style="font-size:11.5px;color:var(--ui-primary);letter-spacing:0.1em;font-weight:700;">
-                    CLAVE TEMPORAL VIGENTE (1 SOLO USO · DURA 5 MINUTOS)
+                    CLAVE TEMPORAL VIGENTE (1 SOLO USO · DURA 5 MINUTOS · ACUMULABLE)
                 </div>
-                <div class="prov-key-code mono" id="activeKeyCode">ROPA-····-····</div>
+                <div class="toolbar-group" style="justify-content:center;width:100%;">
+                    <select id="selPlanClave" class="ui-select" style="width:auto;min-width:240px;text-align:center;font-weight:600;">
+                        <option value="MENSUAL">Plan Mensual (+30 días)</option>
+                        <option value="ANUAL">Plan Anual (+365 días)</option>
+                    </select>
+                </div>
+                <div class="prov-key-code mono" id="activeKeyCode">AFMS-····-····</div>
                 <div class="prov-timer-track"><span class="prov-timer-fill" id="timerFill"></span></div>
                 <div class="mono" style="font-size:13px;color:var(--ui-muted);">
                     Cambia automáticamente en <strong id="timerCountdown" style="color:var(--ui-secondary);">05:00</strong>
@@ -169,8 +175,15 @@
                 document.getElementById('timerFill').style.width = pct + '%';
             }
 
+            function fmtDateShort(iso) {
+                if (!iso) return '-';
+                const d = new Date(iso);
+                return Number.isNaN(d.getTime()) ? '-' : d.toLocaleDateString('es-PE', { day: '2-digit', month: '2-digit', year: 'numeric' });
+            }
+
             async function fetchActiveKey(forzar = false) {
-                const res = await post('api/licencias.php?action=generar_clave', { pin: provPin, forzar });
+                const plan = document.getElementById('selPlanClave')?.value || 'MENSUAL';
+                const res = await post('api/licencias.php?action=generar_clave', { pin: provPin, forzar, plan });
                 currentKey = res.clave || '';
                 secondsLeft = Number(res.segundos_restantes || 300);
                 document.getElementById('activeKeyCode').textContent = currentKey;
@@ -186,28 +199,42 @@
                 document.getElementById('countActiveAccs').textContent = `${activeCount} activa(s)`;
 
                 document.getElementById('accountsList').innerHTML = accs.length ? accs.map(a => `
-                    <div class="monitor-user-card">
-                        <div style="flex:1;min-width:0;">
+                    <div class="monitor-user-card" style="flex-wrap:wrap;gap:8px;">
+                        <div style="flex:1;min-width:180px;">
                             <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
                                 <strong style="font-size:13.5px;">${esc(a.nombre || a.username)}</strong>
-                                <span class="badge ${a.licencia_activa ? 'ok' : 'warn'}">${a.licencia_activa ? 'ACTIVA DE POR VIDA' : 'SIN LICENCIA'}</span>
+                                <span class="badge ${a.licencia_activa ? 'ok' : 'danger'}">
+                                    ${a.licencia_activa ? `${Number(a.dias_restantes || 0)} DÍA(S) · HASTA ${fmtDateShort(a.licencia_vence_en)}` : 'SIN LICENCIA / VENCIDA'}
+                                </span>
                             </div>
                             <div class="mono" style="font-size:11.5px;color:var(--ui-primary);">${esc(a.email || ('@' + a.username))}</div>
-                            ${a.licencia_clave_usada ? `<div class="mono" style="font-size:10.5px;color:var(--ui-muted);">Clave usada: ${esc(a.licencia_clave_usada)}</div>` : ''}
+                            ${a.licencia_clave_usada ? `<div class="mono" style="font-size:10.5px;color:var(--ui-muted);">Última clave: ${esc(a.licencia_clave_usada)}</div>` : ''}
                         </div>
-                        <button type="button" class="ui-btn xs ${a.licencia_activa ? 'danger' : 'success'} btn-toggle-lic" data-uid="${esc(a.id)}" data-next="${a.licencia_activa ? '0' : '1'}">
-                            ${a.licencia_activa ? 'Revocar' : 'Activar'}
-                        </button>
+                        <div style="display:flex;gap:5px;flex-wrap:wrap;">
+                            <button type="button" class="ui-btn xs success btn-add-days" data-uid="${esc(a.id)}" data-dias="30" title="Sumar 30 días a los días restantes">+1 Mes</button>
+                            <button type="button" class="ui-btn xs primary btn-add-days" data-uid="${esc(a.id)}" data-dias="365" title="Sumar 365 días a los días restantes">+1 Año</button>
+                            ${a.licencia_activa ? `<button type="button" class="ui-btn xs danger btn-revoke-lic" data-uid="${esc(a.id)}">Revocar</button>` : ''}
+                        </div>
                     </div>
                 `).join('') : '<div style="padding:18px;text-align:center;color:var(--ui-muted);">Aún no hay cuentas registradas.</div>';
 
-                document.querySelectorAll('.btn-toggle-lic').forEach(btn => {
+                document.querySelectorAll('.btn-add-days').forEach(btn => {
                     btn.addEventListener('click', async () => {
-                        const activar = btn.dataset.next === '1';
-                        if (!activar && !confirm('¿Revocar la licencia a esta cuenta Gmail?')) return;
+                        const dias = Number(btn.dataset.dias || 30);
                         try {
-                            await post('api/licencias.php?action=toggle_usuario', { pin: provPin, user_id: btn.dataset.uid, activar });
-                            toast(activar ? 'Cuenta activada de por vida.' : 'Licencia revocada.', 'success');
+                            const r = await post('api/licencias.php?action=toggle_usuario', { pin: provPin, user_id: btn.dataset.uid, activar: true, dias });
+                            toast(`+${dias} días sumados. Total restante: ${r.dias_restantes} día(s).`, 'success');
+                            await fetchLists();
+                        } catch (err) { toast(err.message, 'error'); }
+                    });
+                });
+
+                document.querySelectorAll('.btn-revoke-lic').forEach(btn => {
+                    btn.addEventListener('click', async () => {
+                        if (!confirm('¿Revocar la licencia ahora? Esta cuenta y sus vendedores perderán acceso a todas sus tiendas al instante.')) return;
+                        try {
+                            await post('api/licencias.php?action=toggle_usuario', { pin: provPin, user_id: btn.dataset.uid, activar: false, dias: 0 });
+                            toast('Licencia revocada. Acceso a tiendas bloqueado.', 'success');
                             await fetchLists();
                         } catch (err) { toast(err.message, 'error'); }
                     });
@@ -217,15 +244,19 @@
                 document.getElementById('keysHistoryList').innerHTML = hist.length ? hist.map(k => {
                     const used = Boolean(k.usada_email || k.usada_en);
                     const expired = !used && (!k.activa || (new Date(k.expira_en).getTime() <= nowMs));
+                    const planTag = (k.plan_tipo === 'ANUAL' || Number(k.duracion_dias) >= 365) ? 'ANUAL (365d)' : 'MENSUAL (30d)';
                     const badge = used
                         ? '<span class="badge ok">USADA</span>'
                         : (expired ? '<span class="badge danger">EXPIRADA</span>' : '<span class="badge info">ACTIVA</span>');
                     return `
                     <div class="monitor-user-card" style="padding:9px 12px;">
                         <div style="flex:1;min-width:0;">
-                            <div class="mono" style="font-size:13px;font-weight:700;">${esc(k.clave)}</div>
+                            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                                <span class="mono" style="font-size:13px;font-weight:700;">${esc(k.clave)}</span>
+                                <span class="badge ghost" style="font-size:10px;">${planTag}</span>
+                            </div>
                             <div style="font-size:11.5px;color:var(--ui-muted);">
-                                ${used ? `Activó a: <strong style="color:var(--ui-text);">${esc(k.usada_email)}</strong>` : (expired ? 'Venció sin usarse (5 min)' : 'Disponible para un cliente')}
+                                ${used ? `Usada por: <strong style="color:var(--ui-text);">${esc(k.usada_email)}</strong>` : (expired ? 'Venció sin usarse (5 min)' : 'Disponible para un cliente')}
                             </div>
                         </div>
                         ${badge}
@@ -285,6 +316,14 @@
                 if (!currentKey) return;
                 try { await navigator.clipboard.writeText(currentKey); toast('Clave copiada: ' + currentKey, 'success'); }
                 catch (_) { toast('Clave: ' + currentKey, 'info'); }
+            });
+
+            document.getElementById('selPlanClave')?.addEventListener('change', async () => {
+                if (!provPin) return;
+                try {
+                    await fetchActiveKey(false);
+                    await fetchLists();
+                } catch (err) { toast(err.message, 'error'); }
             });
 
             document.getElementById('btnForceRotate').addEventListener('click', async () => {

@@ -5,7 +5,7 @@ Aplicación web conectada directamente a Supabase. No incluye modo demo ni cuent
 ## Configuración
 
 1. En Supabase abre **SQL Editor** y ejecuta `sql/supabase_schema.sql`.
-2. Si ya habías instalado una versión anterior, ejecuta también `sql/upgrade_agregar_cuentas.sql`.
+2. Si ya habías instalado una versión anterior, ejecuta también `sql/upgrade_agregar_cuentas.sql` y `sql/upgrade_licencias_tiendas.sql`.
 3. En **Authentication → Providers**, activa Google.
 4. En **Authentication → URL Configuration**, añade la URL publicada como Redirect URL.
 5. La URL del proyecto y la publishable key ya están en `assets/js/supabase-config.js`. No coloques claves `sb_secret_` ni `service_role` en el navegador.

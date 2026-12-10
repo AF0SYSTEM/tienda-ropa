@@ -140,23 +140,48 @@
                         return;
                     }
                     grid.innerHTML = list.map(s => {
-                        const isPend = s.mi_estado === 'PENDIENTE', locked = Boolean(s.suspendida);
+                        const isPend = s.mi_estado === 'PENDIENTE';
+                        const licBlocked = s.licencia_vigente === false;
+                        const locked = Boolean(s.suspendida) || licBlocked;
                         return `
                         <div class="ui-card store-card store-card-simple ${(locked || isPend) ? 'store-suspended' : ''}">
                             <div class="store-card-head" style="margin-bottom:14px;">
                                 <div class="store-avatar" style="overflow:hidden;">${s.logo_url ? `<img src="${esc(s.logo_url)}" style="width:100%;height:100%;object-fit:cover;">` : ico('store', 22)}</div>
                                 <div style="flex:1;min-width:0;"><h3 style="font-size:16px;margin:0;">${esc(s.nombre)}</h3></div>
-                                ${isPend ? '<span class="badge warn">Pendiente</span>' : (locked ? '<span class="badge danger">Bloqueada</span>' : '<span class="badge ok">Activa</span>')}
+                                ${isPend ? '<span class="badge warn">Pendiente</span>' : (licBlocked ? '<span class="badge danger">Sin licencia</span>' : (locked ? '<span class="badge danger">Bloqueada</span>' : '<span class="badge ok">Activa</span>'))}
                             </div>
                             <div class="store-actions" style="display:flex;gap:8px;">
-                                ${isPend ? `<button class="ui-btn ghost full" disabled>Esperando aprobación</button>` : (locked ? `<button class="ui-btn danger full" disabled>Bloqueada</button>` : `<button class="ui-btn primary full btn-enter" data-id="${s.id}">${ico('check', 15)} Entrar</button>`)}
+                                ${isPend ? `<button class="ui-btn ghost full" disabled>Esperando aprobación</button>` : (licBlocked ? `<button class="ui-btn danger full" disabled>Licencia vencida</button>` : (locked ? `<button class="ui-btn danger full" disabled>Bloqueada</button>` : `<button class="ui-btn primary full btn-enter" data-id="${s.id}">${ico('check', 15)} Entrar${s.tiene_password ? ' 🔒' : ''}</button>`))}
                                 <button type="button" class="icon-btn btn-leave" data-id="${s.id}" title="Quitar" style="color:var(--ui-danger);">&times;</button>
                             </div>
                         </div>`;
                     }).join('');
                     grid.querySelectorAll('.btn-enter').forEach(b => b.addEventListener('click', async () => {
-                        await post('api/tiendas.php?action=seleccionar', { id: Number(b.dataset.id) });
-                        location.href = 'index_empleado.html';
+                        const stObj = list.find(x => String(x.id) === String(b.dataset.id));
+                        const enterStore = async (password = '') => {
+                            try {
+                                await post('api/tiendas.php?action=seleccionar', { id: Number(b.dataset.id), password });
+                                location.href = 'index_empleado.html';
+                            } catch (err) { toast(err.message, 'error'); }
+                        };
+                        if (stObj?.tiene_password && sessionStorage.getItem('af_store_unlocked_' + stObj.id) !== '1') {
+                            openModal(`Contraseña // ${stObj.nombre}`, `
+                                <form id="formUnlockEmpStore">
+                                    <div class="form-group">
+                                        <label>Contraseña de la tienda</label>
+                                        <input type="password" id="inpUnlockEmpPass" class="ui-input mono" placeholder="Ingresa la contraseña" required autofocus>
+                                    </div>
+                                    <button type="submit" class="ui-btn primary full" style="margin-top:10px;">Entrar</button>
+                                </form>
+                            `, () => {
+                                document.getElementById('formUnlockEmpStore').addEventListener('submit', async (e) => {
+                                    e.preventDefault();
+                                    await enterStore(document.getElementById('inpUnlockEmpPass').value.trim());
+                                });
+                            });
+                            return;
+                        }
+                        await enterStore('');
                     }));
                     grid.querySelectorAll('.btn-leave').forEach(b => b.addEventListener('click', async () => {
                         if (!confirm('¿Quitar esta tienda de tu lista?')) return;
@@ -166,6 +191,9 @@
                 } catch (err) { if (!silent) toast(err.message, 'error'); }
             }
             setInterval(() => loadStores(true), 2000);
+            const _ep = new URLSearchParams(location.search);
+            if (_ep.get('lic_blocked') === '1') toast('La licencia de esta tienda venció o fue revocada.', 'error');
+            else if (_ep.get('blocked') === '1') toast('Esta tienda fue suspendida o removida.', 'warn');
             loadStores();
         })();
     </script>

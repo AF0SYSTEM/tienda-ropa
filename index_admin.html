@@ -138,6 +138,7 @@
     <script src="assets/js/api.js"></script>
     <script src="assets/js/camera-optimizer.js"></script>
     <script src="assets/js/qr-engine.js"></script>
+    <script src="assets/js/phone-format.js"></script>
     <script src="assets/js/app.js"></script>
     <script src="assets/js/v12-features.js"></script>
     <script>
@@ -187,9 +188,15 @@
             }
             document.getElementById('mainNav').innerHTML = navHtml;
 
-            // Mobile bottom nav
-            const mbnItems = (boot.allowedNav || []).filter(x => ['ventas','productos','modulos','personalizacion','caja'].includes(x.id)).slice(0, 4);
-            document.getElementById('mobileBottomNav').innerHTML = mbnItems.map(x => `<button type="button" class="mbn-item" data-mbn="${esc(x.id)}"><span data-mbn-icon="${esc(x.id)}"></span><small>${esc(x.label)}</small></button>`).join('');
+            // Mobile bottom nav (4 accesos directos + botón Menú para todos los módulos igual que en PC)
+            const mbnOrder = ['ventas', 'caja', 'productos', 'clientes_credito', 'dashboard', 'modulos'];
+            const mbnItems = mbnOrder
+                .map(id => (boot.allowedNav || []).find(x => x.id === id))
+                .filter(Boolean)
+                .slice(0, 4);
+            document.getElementById('mobileBottomNav').innerHTML =
+                mbnItems.map(x => `<button type="button" class="mbn-item" data-mbn="${esc(x.id)}"><span data-mbn-icon="${esc(x.id)}"></span><small>${esc(x.label)}</small></button>`).join('') +
+                `<button type="button" class="mbn-item" id="mbnOpenMenu"><span>${window.AppIcons.get('menu', 18)}</span><small>Menú</small></button>`;
 
             window.initRopaV12();
             window.initRopaApp();
