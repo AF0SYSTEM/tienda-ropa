@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="./style.css?v=20261209c">
+    <link rel="stylesheet" href="./style.css?v=20261209f">
     <link rel="icon" type="image/svg+xml" href="assets/img/favicon-pos.svg">
     <link rel="manifest" href="manifest.json">
     <title>Tiendas // AF SYSTEM</title>
@@ -97,18 +97,21 @@
             document.write('<script src="https://unpkg.com/@supabase/supabase-js@2"><\/script>');
         }
     </script>
-    <script src="assets/js/supabase-config.js?v=20261209c"></script>
-    <script src="assets/js/crypto-vault.js?v=20261209c"></script>
-    <script src="assets/js/ia-engine.js?v=20261209c"></script>
-    <script src="assets/js/cloud-engine.js?v=20261209c"></script>
-    <script src="assets/js/pdf-export.js?v=20261209c"></script>
-    <script src="assets/js/icons.js?v=20261209c"></script>
-    <script src="assets/js/api.js?v=20261209c"></script>
-    <script src="assets/js/camera-optimizer.js?v=20261209c"></script>
-    <script src="assets/js/phone-format.js?v=20261209c"></script>
+    <script src="assets/js/supabase-config.js?v=20261209f"></script>
+    <script src="assets/js/crypto-vault.js?v=20261209f"></script>
+    <script src="assets/js/ia-engine.js?v=20261209f"></script>
+    <script src="assets/js/cloud-engine.js?v=20261209f"></script>
+    <script src="assets/js/pdf-export.js?v=20261209f"></script>
+    <script src="assets/js/icons.js?v=20261209f"></script>
+    <script src="assets/js/api.js?v=20261209f"></script>
+    <script src="assets/js/camera-optimizer.js?v=20261209f"></script>
+    <script src="assets/js/phone-format.js?v=20261209f"></script>
     <script>
         (async () => {
             if (window.CloudEngine.isCloudMode()) { try { await window.CloudEngine.syncSupabaseSession('admin'); } catch (ex) { document.getElementById('storesGrid').innerHTML = `<div class="ui-card" style="grid-column:1 / -1;text-align:center;padding:28px;"><div class="ui-alert danger" style="margin-bottom:12px;">${window.AppAPI.esc(ex.message || 'Error de acceso')}</div><a href="login_admin.html" class="ui-btn primary sm">Volver al inicio</a></div>`; return; } }
+            try {
+                Object.keys(sessionStorage).forEach(k => { if (k.startsWith('af_store_unlocked_')) sessionStorage.removeItem(k); });
+            } catch (_) {}
             const sess = window.CloudEngine.getSession();
             if (!sess?.user || sess.portal !== 'admin') { location.href = 'login_admin.html'; return; }
             window.APP_BOOT = { portal: 'admin', csrf: 'e2ee', user: sess.user, ui: {} };
@@ -308,7 +311,7 @@
                             <div class="form-group"><label>Dirección</label><input type="text" id="stDir" class="ui-input" value="${esc(store?.direccion || '')}"></div>
                             <div class="form-group"><label>Color principal</label><input type="color" id="stColor" class="ui-input" value="${esc(store?.color_primario || '#f43f5e')}" style="height:42px;padding:4px;"></div>
                         </div>
-                        <label class="notif-setting-card" style="margin:10px 0;"><input type="checkbox" id="stReqAprob" ${store?.requiere_aprobacion ? 'checked' : ''}><span>Recibir solicitudes (aprobar vendedores antes de ingresar)</span></label>
+                        <label class="notif-setting-card" style="margin:10px 0;"><input type="checkbox" id="stReqAprob" ${(store ? store.requiere_aprobacion : true) ? 'checked' : ''}><span>Aprobar vendedores antes de ingresar (recomendado)</span></label>
                         <div class="form-grid" style="margin-top:8px;">
                             <div class="form-group"><label>Logotipo interno (opcional)</label><div id="stLogoMount"></div></div>
                             <div class="form-group"><label>QR de Yape (para Vender)</label><div id="stYapeQrMount"></div></div>
@@ -369,6 +372,7 @@
             }
 
             async function loadStores(silent = false) {
+                if (silent && document.getElementById('modalOverlay')?.style.display === 'flex') return;
                 try {
                     const data = await get('api/tiendas.php');
                     storesList = data.tiendas || [];
@@ -402,50 +406,93 @@
                             </div>
                             <div class="store-actions" style="margin-top:10px;">
                                 ${hasActiveLicense
-                                    ? `<button type="button" class="ui-btn primary full btn-enter-store" data-id="${s.id}">${ico('check', 15)} Entrar${s.tiene_password ? ' 🔒' : ''}</button>`
+                                    ? `<button type="button" class="ui-btn primary full btn-enter-store" data-id="${s.id}">${ico('check', 15)} Entrar 🔒</button>`
                                     : `<button type="button" class="ui-btn danger full" disabled>Licencia vencida o revocada</button>`}
                                 <div class="toolbar-group" style="margin-top:8px;justify-content:space-between;">
                                     <button type="button" class="ui-btn xs ${s.suspendida ? 'success' : 'warn'} btn-susp" data-id="${s.id}" data-susp="${s.suspendida ? '1' : '0'}" ${hasActiveLicense ? '' : 'disabled'}>${s.suspendida ? 'Reactivar' : 'Suspender'}</button>
                                     <div style="display:flex;gap:6px;">
-                                        <button type="button" class="ui-btn xs ghost btn-edit" data-id="${s.id}" ${hasActiveLicense ? '' : 'disabled'}>${ico('edit', 13)} Editar</button>
                                         <button type="button" class="ui-btn xs danger btn-del" data-id="${s.id}" ${hasActiveLicense ? '' : 'disabled'}>${ico('trash', 13)}</button>
                                     </div>
                                 </div>
                             </div>
                         </div>`).join('');
                     grid.querySelectorAll('.btn-copy-code').forEach(b => b.addEventListener('click', () => copyText(b.dataset.code)));
-                    grid.querySelectorAll('.btn-enter-store').forEach(b => b.addEventListener('click', async () => {
+                    grid.querySelectorAll('.btn-enter-store').forEach(b => b.addEventListener('click', () => {
                         if (!hasActiveLicense) {
                             toast('No puedes entrar: tu licencia está vencida o revocada.', 'error');
                             return;
                         }
                         const stObj = storesList.find(x => String(x.id) === String(b.dataset.id));
-                        const enterStore = async (password = '') => {
-                            try {
-                                await post('api/tiendas.php?action=seleccionar', { id: Number(b.dataset.id), password });
-                                location.href = 'index_admin.html';
-                            } catch (err) { toast(err.message, 'error'); }
-                        };
-                        if (stObj?.tiene_password && sessionStorage.getItem('af_store_unlocked_' + stObj.id) !== '1') {
-                            openModal(`Contraseña // ${stObj.nombre}`, `
-                                <form id="formUnlockStore">
+                        if (!stObj) return;
+
+                        if (!stObj.tiene_password) {
+                            openModal(`Configurar contraseña obligatoria // ${stObj.nombre}`, `
+                                <div class="ui-alert warn" style="margin-bottom:12px;">
+                                    Esta tienda fue creada antes de activar contraseñas. Asígnale una contraseña obligatoria ahora para poder ingresar.
+                                </div>
+                                <form id="formSetStorePass">
                                     <div class="form-group">
-                                        <label>Contraseña de la tienda</label>
-                                        <input type="password" id="inpUnlockPass" class="ui-input mono" placeholder="Ingresa la contraseña" required autofocus>
+                                        <label>Nueva contraseña de la tienda * (mín. 4 caracteres)</label>
+                                        <input type="password" id="inpSetStorePass" class="ui-input mono" placeholder="Mínimo 4 caracteres" minlength="4" required autofocus autocomplete="new-password">
                                     </div>
-                                    <button type="submit" class="ui-btn primary full" style="margin-top:10px;">Entrar a la tienda</button>
+                                    <button type="submit" class="ui-btn primary full" style="margin-top:10px;">Guardar contraseña</button>
                                 </form>
                             `, () => {
-                                document.getElementById('formUnlockStore').addEventListener('submit', async (e) => {
+                                document.getElementById('formSetStorePass').addEventListener('submit', async (e) => {
                                     e.preventDefault();
-                                    await enterStore(document.getElementById('inpUnlockPass').value.trim());
+                                    const pass = document.getElementById('inpSetStorePass').value.trim();
+                                    if (pass.length < 4) { toast('Mínimo 4 caracteres.', 'error'); return; }
+                                    const btnSub = e.currentTarget.querySelector('[type="submit"]');
+                                    btnSub.disabled = true;
+                                    try {
+                                        await put('api/tiendas.php', {
+                                            id: stObj.id, nombre: stObj.nombre, password: pass,
+                                            ruc: stObj.ruc || '', telefono: stObj.telefono || '',
+                                            direccion: stObj.direccion || '', moneda: stObj.moneda || 'PEN',
+                                            color_primario: stObj.color_primario || '#f43f5e',
+                                            requiere_aprobacion: Boolean(stObj.requiere_aprobacion)
+                                        });
+                                        toast('Contraseña guardada. Ahora ingrésala para entrar.', 'success');
+                                        closeModal();
+                                        await loadStores(false);
+                                    } catch (err) {
+                                        toast(err.message, 'error');
+                                        btnSub.disabled = false;
+                                    }
                                 });
                             });
                             return;
                         }
-                        await enterStore('');
+
+                        openModal(`Contraseña de tienda // ${stObj.nombre}`, `
+                            <form id="formUnlockStore">
+                                <div class="form-group">
+                                    <label>Ingresa la contraseña de "${esc(stObj.nombre)}" *</label>
+                                    <input type="password" id="inpUnlockPass" class="ui-input mono" placeholder="Contraseña de la tienda" required autofocus autocomplete="current-password">
+                                </div>
+                                <button type="submit" class="ui-btn primary full" style="margin-top:10px;">Entrar a la tienda</button>
+                            </form>
+                        `, () => {
+                            const inp = document.getElementById('inpUnlockPass');
+                            setTimeout(() => inp?.focus(), 50);
+                            document.getElementById('formUnlockStore').addEventListener('submit', async (e) => {
+                                e.preventDefault();
+                                const pass = (inp?.value || '').trim();
+                                if (!pass) { toast('Ingresa la contraseña de la tienda.', 'error'); return; }
+                                const btnSub = e.currentTarget.querySelector('[type="submit"]');
+                                btnSub.disabled = true;
+                                try {
+                                    await post('api/tiendas.php?action=seleccionar', { id: Number(stObj.id), password: pass });
+                                    location.href = 'index_admin.html';
+                                } catch (err) {
+                                    toast(err.message, 'error');
+                                    btnSub.disabled = false;
+                                    inp?.focus();
+                                    inp?.select();
+                                }
+                            });
+                        });
                     }));
-                    grid.querySelectorAll('.btn-edit').forEach(b => b.addEventListener('click', () => openStoreForm(storesList.find(x => String(x.id) === String(b.dataset.id)))));
                     grid.querySelectorAll('.btn-susp').forEach(b => b.addEventListener('click', async () => {
                         await post('api/tiendas.php?action=suspender', { id: Number(b.dataset.id), suspendida: b.dataset.susp !== '1' });
                         toast('Estado actualizado.', 'success'); await loadStores(true);

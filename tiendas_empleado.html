@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="./style.css?v=20261209c">
+    <link rel="stylesheet" href="./style.css?v=20261209f">
     <link rel="icon" type="image/svg+xml" href="assets/img/favicon-pos.svg">
     <link rel="manifest" href="manifest.json">
     <title>Mis Tiendas // AF SYSTEM</title>
@@ -51,13 +51,13 @@
             document.write('<script src="https://unpkg.com/@supabase/supabase-js@2"><\/script>');
         }
     </script>
-    <script src="assets/js/supabase-config.js?v=20261209c"></script>
-    <script src="assets/js/crypto-vault.js?v=20261209c"></script>
-    <script src="assets/js/ia-engine.js?v=20261209c"></script>
-    <script src="assets/js/cloud-engine.js?v=20261209c"></script>
-    <script src="assets/js/pdf-export.js?v=20261209c"></script>
-    <script src="assets/js/icons.js?v=20261209c"></script>
-    <script src="assets/js/api.js?v=20261209c"></script>
+    <script src="assets/js/supabase-config.js?v=20261209f"></script>
+    <script src="assets/js/crypto-vault.js?v=20261209f"></script>
+    <script src="assets/js/ia-engine.js?v=20261209f"></script>
+    <script src="assets/js/cloud-engine.js?v=20261209f"></script>
+    <script src="assets/js/pdf-export.js?v=20261209f"></script>
+    <script src="assets/js/icons.js?v=20261209f"></script>
+    <script src="assets/js/api.js?v=20261209f"></script>
     <script>
         (async () => {
             if (window.CloudEngine.isCloudMode()) { try { await window.CloudEngine.syncSupabaseSession('empleado'); } catch (ex) { document.getElementById('storesGrid').innerHTML = `<div class="ui-card" style="grid-column:1 / -1;text-align:center;padding:28px;"><div class="ui-alert danger" style="margin-bottom:12px;">${window.AppAPI.esc(ex.message || 'Error de acceso')}</div><a href="login_empleado.html" class="ui-btn primary sm">Volver al inicio</a></div>`; return; } }
@@ -151,37 +151,16 @@
                                 ${isPend ? '<span class="badge warn">Pendiente</span>' : (licBlocked ? '<span class="badge danger">Sin licencia</span>' : (locked ? '<span class="badge danger">Bloqueada</span>' : '<span class="badge ok">Activa</span>'))}
                             </div>
                             <div class="store-actions" style="display:flex;gap:8px;">
-                                ${isPend ? `<button class="ui-btn ghost full" disabled>Esperando aprobación</button>` : (licBlocked ? `<button class="ui-btn danger full" disabled>Licencia vencida</button>` : (locked ? `<button class="ui-btn danger full" disabled>Bloqueada</button>` : `<button class="ui-btn primary full btn-enter" data-id="${s.id}">${ico('check', 15)} Entrar${s.tiene_password ? ' 🔒' : ''}</button>`))}
+                                ${isPend ? `<button class="ui-btn ghost full" disabled>Esperando aprobación del admin</button>` : (licBlocked ? `<button class="ui-btn danger full" disabled>Licencia vencida</button>` : (locked ? `<button class="ui-btn danger full" disabled>Bloqueada</button>` : `<button class="ui-btn primary full btn-enter" data-id="${s.id}">${ico('check', 15)} Entrar</button>`))}
                                 <button type="button" class="icon-btn btn-leave" data-id="${s.id}" title="Quitar" style="color:var(--ui-danger);">&times;</button>
                             </div>
                         </div>`;
                     }).join('');
                     grid.querySelectorAll('.btn-enter').forEach(b => b.addEventListener('click', async () => {
-                        const stObj = list.find(x => String(x.id) === String(b.dataset.id));
-                        const enterStore = async (password = '') => {
-                            try {
-                                await post('api/tiendas.php?action=seleccionar', { id: Number(b.dataset.id), password });
-                                location.href = 'index_empleado.html';
-                            } catch (err) { toast(err.message, 'error'); }
-                        };
-                        if (stObj?.tiene_password && sessionStorage.getItem('af_store_unlocked_' + stObj.id) !== '1') {
-                            openModal(`Contraseña // ${stObj.nombre}`, `
-                                <form id="formUnlockEmpStore">
-                                    <div class="form-group">
-                                        <label>Contraseña de la tienda</label>
-                                        <input type="password" id="inpUnlockEmpPass" class="ui-input mono" placeholder="Ingresa la contraseña" required autofocus>
-                                    </div>
-                                    <button type="submit" class="ui-btn primary full" style="margin-top:10px;">Entrar</button>
-                                </form>
-                            `, () => {
-                                document.getElementById('formUnlockEmpStore').addEventListener('submit', async (e) => {
-                                    e.preventDefault();
-                                    await enterStore(document.getElementById('inpUnlockEmpPass').value.trim());
-                                });
-                            });
-                            return;
-                        }
-                        await enterStore('');
+                        try {
+                            await post('api/tiendas.php?action=seleccionar', { id: Number(b.dataset.id) });
+                            location.href = 'index_empleado.html';
+                        } catch (err) { toast(err.message, 'error'); }
                     }));
                     grid.querySelectorAll('.btn-leave').forEach(b => b.addEventListener('click', async () => {
                         if (!confirm('¿Quitar esta tienda de tu lista?')) return;
