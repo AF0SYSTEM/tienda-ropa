@@ -3594,3 +3594,41 @@ svg.ui-ico.ico-play .ic-cart-w2 {
         grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
     }
 }
+
+
+/* Fix ancho teléfono completo (+51 344 918 398 / +56 9 3020 8345) y badge licencia */
+.phone-input-group .phone-country-sel {
+    width: 88px !important;
+    min-width: 84px !important;
+    padding: 8px 4px 8px 7px !important;
+    font-size: 12.5px !important;
+}
+.phone-input-group input[type="tel"] {
+    min-width: 155px !important;
+    padding-left: 9px !important;
+    padding-right: 9px !important;
+    font-size: 13.5px !important;
+    letter-spacing: 0.01em;
+}
+.lic-sidebar-pill {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 6px 10px;
+    border-radius: 9px;
+    border: 1px solid rgba(16, 185, 129, 0.38);
+    background: rgba(16, 185, 129, 0.1);
+    color: #34d399;
+    font-size: 11.5px;
+    font-weight: 600;
+    text-decoration: none;
+    justify-content: center;
+}
+.lic-sidebar-pill .lic-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #10b981;
+    box-shadow: 0 0 8px #10b981;
+    flex-shrink: 0;
+}
