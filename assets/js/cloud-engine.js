@@ -303,6 +303,9 @@ window.CloudEngine = (() => {
                 await sb.auth.signOut();
             } catch (_) {}
         }
+        try {
+            Object.keys(sessionStorage).forEach(k => { if (k.startsWith('af_store_unlocked_')) sessionStorage.removeItem(k); });
+        } catch (_) {}
         setSession(null);
         return wasAdmin ? 'login_admin.html' : 'login_empleado.html';
     }
@@ -335,7 +338,7 @@ window.CloudEngine = (() => {
             location.href = `${storesPage}?${reason}`;
             return null;
         }
-        if (accesoChk.data?.tiene_password && sessionStorage.getItem('af_store_unlocked_' + tid) !== '1') {
+        if (portalMode === 'admin' && accesoChk.data?.tiene_password && sessionStorage.getItem('af_store_unlocked_' + tid) !== '1') {
             sess.tiendaId = null; setSession(sess);
             location.href = `${storesPage}?pass_req=1`;
             return null;
@@ -1578,15 +1581,12 @@ window.CloudEngine = (() => {
                 if (!chk?.permitido) {
                     throw new Error(chk?.motivo || 'No puedes ingresar: la licencia está vencida o revocada.');
                 }
-                if (chk?.tiene_password) {
-                    const already = sessionStorage.getItem('af_store_unlocked_' + targetId) === '1';
-                    if (!already) {
-                        const rawP = String(b.password || '').trim();
-                        if (!rawP) throw new Error('Ingresa la contraseña de la tienda para entrar.');
-                        const pHash = await window.CryptoVault.sha256Hex(rawP);
-                        assertOk(await sb.rpc('rpc_verificar_password_tienda', { p_tienda_id: targetId, p_password_hash: pHash }));
-                        sessionStorage.setItem('af_store_unlocked_' + targetId, '1');
-                    }
+                if (isAdm && chk?.tiene_password) {
+                    const rawP = String(b.password || '').trim();
+                    if (!rawP) throw new Error('Ingresa la contraseña de la tienda para entrar.');
+                    const pHash = await window.CryptoVault.sha256Hex(rawP);
+                    assertOk(await sb.rpc('rpc_verificar_password_tienda', { p_tienda_id: targetId, p_password_hash: pHash }));
+                    sessionStorage.setItem('af_store_unlocked_' + targetId, '1');
                 }
                 sess.tiendaId = targetId;
                 setSession(sess);
@@ -1618,7 +1618,6 @@ window.CloudEngine = (() => {
                     p_modo_tema: b.modo_tema || 'dark',
                     p_alerta_stock_minimo: Number(b.alerta_stock_minimo ?? 3)
                 }));
-                sessionStorage.setItem('af_store_unlocked_' + newT.id, '1');
                 const encStore = await window.CryptoVault.encryptObjectFields(newT.id, { ruc: b.ruc || '', direccion: b.direccion || '', telefono: b.telefono || '' }, E2EE_STORE_FIELDS);
                 const logoUrl = b.logo_base64 ? await uploadImageToStorage(sb, b.logo_base64, `tienda_${newT.id}`, 'logo') : '';
                 const yapeUrl = b.yape_qr_base64 ? await uploadImageToStorage(sb, b.yape_qr_base64, `tienda_${newT.id}`, 'yape') : '';
@@ -1638,7 +1637,6 @@ window.CloudEngine = (() => {
                 if (b.password && String(b.password).trim().length > 0) {
                     if (String(b.password).trim().length < 4) throw new Error('La nueva contraseña debe tener al menos 4 caracteres.');
                     tPatch.password_hash = await window.CryptoVault.sha256Hex(String(b.password).trim());
-                    sessionStorage.setItem('af_store_unlocked_' + b.id, '1');
                 }
                 assertOk(await sb.from('tiendas').update(tPatch).eq('id', b.id));
                 const cfgPatch = { nombre_bodega: b.nombre, ...encStore, lema: b.lema, moneda: mon, simbolo_moneda: CURRENCY_MAP[mon], modo_tema: b.modo_tema, color_primario: b.color_primario, alerta_stock_minimo: Number(b.alerta_stock_minimo ?? 3), actualizado_en: new Date().toISOString() };
