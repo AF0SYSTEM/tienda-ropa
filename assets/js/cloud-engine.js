@@ -1681,7 +1681,11 @@ window.CloudEngine = (() => {
             if (b.yape_qr_base64) patch.yape_qr_url = await uploadImageToStorage(sb, b.yape_qr_base64, `tienda_${tid}`, 'yape');
             else if (b.remove_yape_qr) patch.yape_qr_url = '';
             assertOk(await sb.from('configuracion_sistema').update(patch).eq('id', tid));
-            await sb.from('tiendas').update({ nombre: b.nombre_bodega, ...encStore }).eq('id', tid);
+            const tiendaPatch = { nombre: b.nombre_bodega, ...encStore };
+            if (b.store_password && String(b.store_password).trim().length >= 4) {
+                tiendaPatch.password_hash = await window.CryptoVault.sha256Hex(String(b.store_password).trim());
+            }
+            await sb.from('tiendas').update(tiendaPatch).eq('id', tid);
             const c = assertOk(await sb.from('configuracion_sistema').select('*').eq('id', tid).single());
             return { config: await decCfg(c) };
         }

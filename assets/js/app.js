@@ -3317,6 +3317,7 @@ window.initRopaApp = () => {
                                 <div class="form-group"><label>Direccion</label><input type="text" id="uiDir" class="ui-input" value="${esc(c.direccion || '')}"></div>
                                 <div class="form-group"><label>Lema</label><input type="text" id="uiLema" class="ui-input" value="${esc(c.lema || '')}"></div>
                                 <div class="form-group"><label>Moneda activa</label><select id="uiMonedaAdv" class="ui-select">${CURRENCIES.map(cur => `<option value="${cur.code}" ${(c.moneda || 'PEN') === cur.code ? 'selected' : ''}>${esc(cur.label)}</option>`).join('')}</select></div>
+                                <div class="form-group"><label>Cambiar contraseña de esta tienda (opcional)</label><input type="password" id="uiStorePass" class="ui-input mono" placeholder="Mínimo 4 caracteres" minlength="4" autocomplete="new-password"></div>
                             </div>
                         </div>
 
@@ -3668,6 +3669,7 @@ window.initRopaApp = () => {
                 color_panel: document.getElementById('uiPanel').value,
                 color_texto: state.ui.color_texto || fallbackMode.color_texto,
                 alerta_vencimiento_dias: 0,
+                store_password: (document.getElementById('uiStorePass')?.value || '').trim(),
                 logo_base64: logoBase64,
                 yape_qr_base64: yapeQrBase64,
                 remove_yape_qr: removeYapeQr
@@ -3757,10 +3759,17 @@ window.initRopaApp = () => {
                 uiTelEl.focus();
                 return;
             }
+            const newPassVal = (document.getElementById('uiStorePass')?.value || '').trim();
+            if (newPassVal.length > 0 && newPassVal.length < 4) {
+                toast('La nueva contraseña de tienda debe tener al menos 4 caracteres.', 'error');
+                return;
+            }
             try {
                 const res = await post('api/personalizacion.php', collect());
                 applyTheme(res.config || collect());
-                toast('Opciones guardadas correctamente.', 'success');
+                const passInp = document.getElementById('uiStorePass');
+                if (passInp) passInp.value = '';
+                toast(newPassVal ? 'Opciones y contraseña de tienda actualizadas.' : 'Opciones guardadas correctamente.', 'success');
             } catch (err) { toast(err.message, 'error'); }
         });
 
