@@ -50,6 +50,23 @@ window.CloudEngine = (() => {
         return `${prefix}-${s}`;
     }
 
+    function formatRemainingDHM(venceIso, fallbackSecs = null) {
+        let totalSec = 0;
+        if (venceIso) {
+            const ms = new Date(venceIso).getTime() - Date.now();
+            totalSec = Math.max(0, Math.floor(ms / 1000));
+        } else if (fallbackSecs !== null && fallbackSecs !== undefined) {
+            totalSec = Math.max(0, Math.floor(Number(fallbackSecs) || 0));
+        }
+        const dias = Math.floor(totalSec / 86400);
+        const horas = Math.floor((totalSec % 86400) / 3600);
+        const minutos = Math.floor((totalSec % 3600) / 60);
+        const segundos = totalSec % 60;
+        const shortText = `${dias}d ${horas}h ${minutos}m`;
+        const longText = `${dias} día${dias === 1 ? '' : 's'}, ${horas} hora${horas === 1 ? '' : 's'} y ${minutos} min`;
+        return { totalSec, dias, horas, minutos, segundos, shortText, longText };
+    }
+
     function getSb() {
         if (!window.RopaConfig?.isCloudConfigured() || !window.supabase?.createClient) return null;
         if (!sbClient) {
@@ -187,7 +204,10 @@ window.CloudEngine = (() => {
         const sb = getSb();
         if (!sb) return null;
         const { data: { session } } = await sb.auth.getSession();
-        if (!session?.user) return null;
+        if (!session?.user) {
+            setSession(null);
+            return null;
+        }
         const au = session.user;
         const portal = expectedPortal || localStorage.getItem('ropa_oauth_portal') || 'empleado';
 
@@ -229,7 +249,8 @@ window.CloudEngine = (() => {
         const existing = getSession();
         const venceMs = prof.licencia_vence_en ? new Date(prof.licencia_vence_en).getTime() : 0;
         const licVigente = Boolean(prof.licencia_activa && venceMs > Date.now());
-        const diasRest = licVigente ? Math.max(1, Math.ceil((venceMs - Date.now()) / 86400000)) : 0;
+        const rem = licVigente ? formatRemainingDHM(prof.licencia_vence_en) : { totalSec: 0, dias: 0, horas: 0, minutos: 0 };
+        const diasRest = rem.dias;
         const userObj = {
             id: prof.id,
             nombre: prof.nombre,
@@ -244,6 +265,9 @@ window.CloudEngine = (() => {
             licencia_vence_en: prof.licencia_vence_en || null,
             licencia_plan: prof.licencia_plan || '',
             dias_restantes: diasRest,
+            horas_restantes: rem.horas,
+            minutos_restantes: rem.minutos,
+            segundos_restantes: rem.totalSec,
             permisos: isAdminPortal ? { ...FULL_ADMIN_PERMS } : { ...DEFAULT_EMP_PERMS, ...(prof.permisos_modulos || {}) }
         };
         const nextSess = {
@@ -1438,8 +1462,16 @@ window.CloudEngine = (() => {
     async function handleCloud(file, method, q, b) {
         const sb = getSb();
         let sess = getSession();
-        if (!sess?.user && file !== 'camara_pos.php' && !(file === 'licencias.php' && ['generar_clave','listar','toggle_usuario','cambiar_pin'].includes(q.action || ''))) {
-            sess = await syncSupabaseSession();
+        const isPublicCall = file === 'camara_pos.php' || (file === 'licencias.php' && ['generar_clave','listar','toggle_usuario','cambiar_pin'].includes(q.action || ''));
+        if (!isPublicCall) {
+            const { data: { session: liveAuth } } = await sb.auth.getSession();
+            if (!liveAuth?.user) {
+                setSession(null);
+                throw Object.assign(new Error('Tu sesión de Google expiró. Vuelve a iniciar sesión.'), { status: 401 });
+            }
+            if (!sess?.user || String(sess.user.id) !== String(liveAuth.user.id)) {
+                sess = await syncSupabaseSession(sess?.portal || null);
+            }
         }
         const uid = sess?.user?.id;
         const isAdm = sess?.portal === 'admin' && sess?.user?.rol === 'ADMIN';
@@ -1573,31 +1605,29 @@ window.CloudEngine = (() => {
                 const passHash = await window.CryptoVault.sha256Hex(rawPass);
                 const mon = CURRENCY_MAP[b.moneda] ? b.moneda : 'PEN';
                 const sym = CURRENCY_MAP[mon];
-                const newT = assertOk(await sb.from('tiendas').insert({
-                    nombre: String(b.nombre || '').trim(), creado_por: uid,
-                    password_hash: passHash,
-                    requiere_aprobacion: Boolean(b.requiere_aprobacion),
-                    codigo_acceso: genCode('ROP', 6), camara_token: genCode('CAM', 10)
-                }).select().single());
+                const newT = assertOk(await sb.rpc('rpc_crear_tienda', {
+                    p_nombre: String(b.nombre || '').trim(),
+                    p_password_hash: passHash,
+                    p_moneda: mon,
+                    p_simbolo: sym,
+                    p_color: b.color_primario || '#f43f5e',
+                    p_requiere_aprobacion: Boolean(b.requiere_aprobacion),
+                    p_codigo_acceso: genCode('ROP', 6),
+                    p_camara_token: genCode('CAM', 10),
+                    p_lema: b.lema || 'MODA, TALLAS Y CONTROL DE VENTAS',
+                    p_modo_tema: b.modo_tema || 'dark',
+                    p_alerta_stock_minimo: Number(b.alerta_stock_minimo ?? 3)
+                }));
                 sessionStorage.setItem('af_store_unlocked_' + newT.id, '1');
                 const encStore = await window.CryptoVault.encryptObjectFields(newT.id, { ruc: b.ruc || '', direccion: b.direccion || '', telefono: b.telefono || '' }, E2EE_STORE_FIELDS);
+                const logoUrl = b.logo_base64 ? await uploadImageToStorage(sb, b.logo_base64, `tienda_${newT.id}`, 'logo') : '';
+                const yapeUrl = b.yape_qr_base64 ? await uploadImageToStorage(sb, b.yape_qr_base64, `tienda_${newT.id}`, 'yape') : '';
                 await sb.from('tiendas').update(encStore).eq('id', newT.id);
-                assertOk(await sb.from('configuracion_sistema').insert({
-                    id: newT.id, nombre_bodega: newT.nombre, ...encStore,
-                    lema: b.lema || 'MODA, TALLAS Y CONTROL DE VENTAS', moneda: mon, simbolo_moneda: sym,
-                    modo_tema: b.modo_tema || 'dark', color_primario: b.color_primario || '#f43f5e',
-                    logo_url: b.logo_base64 ? await uploadImageToStorage(sb, b.logo_base64, `tienda_${newT.id}`, 'logo') : '',
-                    yape_qr_url: b.yape_qr_base64 ? await uploadImageToStorage(sb, b.yape_qr_base64, `tienda_${newT.id}`, 'yape') : '',
-                    alerta_stock_minimo: Number(b.alerta_stock_minimo ?? 3)
-                }));
-                await sb.from('categorias').insert([
-                    { tienda_id: newT.id, nombre: 'Polos y Camisetas', color_hex: '#f43f5e' },
-                    { tienda_id: newT.id, nombre: 'Pantalones y Jeans', color_hex: '#38bdf8' },
-                    { tienda_id: newT.id, nombre: 'Poleras y Casacas', color_hex: '#a855f7' },
-                    { tienda_id: newT.id, nombre: 'Vestidos y Faldas', color_hex: '#ec4899' },
-                    { tienda_id: newT.id, nombre: 'Calzado', color_hex: '#f59e0b' },
-                    { tienda_id: newT.id, nombre: 'Accesorios', color_hex: '#10b981' }
-                ]);
+                await sb.from('configuracion_sistema').update({
+                    ...encStore,
+                    ...(logoUrl ? { logo_url: logoUrl } : {}),
+                    ...(yapeUrl ? { yape_qr_url: yapeUrl } : {})
+                }).eq('id', newT.id);
                 if (b.auto_select) { sess.tiendaId = newT.id; setSession(sess); }
                 return { tienda: newT, redirect: 'index_admin.html' };
             }
@@ -1741,7 +1771,16 @@ window.CloudEngine = (() => {
             }
             if (method === 'POST') {
                 const enc = await window.CryptoVault.encryptObjectFields(tid, { nombre_completo: b.nombre_completo, telefono: b.telefono || '', documento_identidad: b.documento_identidad || '', direccion: b.direccion || '', notas: b.notas || '' }, E2EE_CLIENTE_FIELDS);
-                const nc = assertOk(await sb.from('clientes_credito').insert({ tienda_id: tid, codigo_cliente: genCode('CLI', 4), ...enc, limite_credito: Number(b.limite_credito || 500) }).select().single());
+                const nc = assertOk(await sb.rpc('rpc_crear_cliente', {
+                    p_tienda_id: tid,
+                    p_codigo_cliente: genCode('CLI', 4),
+                    p_nombre_completo: enc.nombre_completo || '',
+                    p_telefono: enc.telefono || '',
+                    p_documento_identidad: enc.documento_identidad || '',
+                    p_direccion: enc.direccion || '',
+                    p_notas: enc.notas || '',
+                    p_limite_credito: Number(b.limite_credito ?? 500)
+                }));
                 return { cliente: await decCli(nc) };
             }
             if (method === 'PUT') {
@@ -2022,25 +2061,39 @@ window.CloudEngine = (() => {
         if (file === 'licencias.php') {
             if (act === 'estado') {
                 if (!uid) throw Object.assign(new Error('No autenticado'), { status: 401 });
-                const prof = assertOk(await sb.from('profiles').select('licencia_activa, email, licencia_activada_en, licencia_vence_en, licencia_plan').eq('id', uid).maybeSingle());
-                const venceMs = prof?.licencia_vence_en ? new Date(prof.licencia_vence_en).getTime() : 0;
-                const active = Boolean(prof?.licencia_activa && venceMs > Date.now());
-                const dias = active ? Math.max(1, Math.ceil((venceMs - Date.now()) / 86400000)) : 0;
+                let data = null;
+                const rpcRes = await sb.rpc('rpc_mi_licencia');
+                if (!rpcRes.error && rpcRes.data) {
+                    data = rpcRes.data;
+                } else {
+                    const prof = assertOk(await sb.from('profiles').select('licencia_activa, email, licencia_activada_en, licencia_vence_en, licencia_plan').eq('id', uid).maybeSingle());
+                    const venceMs = prof?.licencia_vence_en ? new Date(prof.licencia_vence_en).getTime() : 0;
+                    const activeFallback = Boolean(prof?.licencia_activa && venceMs > Date.now());
+                    const rem = activeFallback ? formatRemainingDHM(prof.licencia_vence_en) : { totalSec: 0, dias: 0, horas: 0, minutos: 0 };
+                    data = {
+                        licencia_activa: activeFallback,
+                        email: prof?.email || sess?.user?.email || '',
+                        activada_en: prof?.licencia_activada_en || null,
+                        vence_en: prof?.licencia_vence_en || null,
+                        plan: prof?.licencia_plan || '',
+                        segundos_restantes: rem.totalSec,
+                        dias_restantes: rem.dias,
+                        horas_restantes: rem.horas,
+                        minutos_restantes: rem.minutos
+                    };
+                }
+                const active = Boolean(data?.licencia_activa);
                 if (sess?.user) {
                     sess.user.licencia_activa = active;
-                    sess.user.licencia_vence_en = prof?.licencia_vence_en || null;
-                    sess.user.licencia_plan = prof?.licencia_plan || '';
-                    sess.user.dias_restantes = dias;
+                    sess.user.licencia_vence_en = data?.vence_en || null;
+                    sess.user.licencia_plan = data?.plan || '';
+                    sess.user.dias_restantes = Number(data?.dias_restantes || 0);
+                    sess.user.horas_restantes = Number(data?.horas_restantes || 0);
+                    sess.user.minutos_restantes = Number(data?.minutos_restantes || 0);
+                    sess.user.segundos_restantes = Number(data?.segundos_restantes || 0);
                     setSession(sess);
                 }
-                return {
-                    licencia_activa: active,
-                    email: prof?.email || sess?.user?.email || '',
-                    activada_en: prof?.licencia_activada_en || null,
-                    vence_en: prof?.licencia_vence_en || null,
-                    plan: prof?.licencia_plan || '',
-                    dias_restantes: dias
-                };
+                return data;
             }
             if (act === 'activar') {
                 const res = assertOk(await sb.rpc('rpc_activar_licencia', { p_clave: String(b.clave || '').trim() }));
@@ -2125,6 +2178,7 @@ window.CloudEngine = (() => {
         logout,
         bootPortal,
         request,
+        formatRemainingDHM,
         reencryptStoreData: async (storeId, newPassphrase) => {
             const sb = getSb();
             if (!sb) throw new Error('Supabase no está disponible.');
