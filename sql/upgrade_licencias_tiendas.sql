@@ -508,11 +508,12 @@ CREATE OR REPLACE FUNCTION public.rpc_verificar_password_tienda(p_tienda_id BIGI
 RETURNS JSONB
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, extensions
 AS $fn$
 DECLARE
     v_uid UUID := auth.uid();
     v_stored TEXT;
+    v_in TEXT := LOWER(TRIM(COALESCE(p_password_hash, '')));
 BEGIN
     IF v_uid IS NULL THEN RAISE EXCEPTION 'No autenticado.'; END IF;
 
@@ -523,10 +524,10 @@ BEGIN
     IF NOT FOUND THEN RAISE EXCEPTION 'Tienda no encontrada.'; END IF;
 
     IF LENGTH(TRIM(COALESCE(v_stored, ''))) < 4 THEN
-        RETURN jsonb_build_object('ok', TRUE);
+        RAISE EXCEPTION 'Esta tienda aún no tiene contraseña configurada. Edítala para asignar una contraseña.';
     END IF;
 
-    IF LOWER(TRIM(COALESCE(p_password_hash, ''))) <> LOWER(TRIM(v_stored)) THEN
+    IF v_in = '' OR (v_in <> LOWER(TRIM(v_stored)) AND v_in <> ENCODE(DIGEST(TRIM(v_stored), 'sha256'), 'hex')) THEN
         RAISE EXCEPTION 'Contraseña de tienda incorrecta.';
     END IF;
 
