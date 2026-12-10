@@ -338,7 +338,7 @@ window.CloudEngine = (() => {
             location.href = `${storesPage}?${reason}`;
             return null;
         }
-        if (portalMode === 'admin' && accesoChk.data?.tiene_password && sessionStorage.getItem('af_store_unlocked_' + tid) !== '1') {
+        if (portalMode === 'admin' && sessionStorage.getItem('af_store_unlocked_' + tid) !== '1') {
             sess.tiendaId = null; setSession(sess);
             location.href = `${storesPage}?pass_req=1`;
             return null;
@@ -1529,7 +1529,7 @@ window.CloudEngine = (() => {
                     totPend += pends;
                     out.push({
                         ...td, password_hash: undefined,
-                        tiene_password: Boolean(lInfo.tiene_password ?? (String(t.password_hash || '').length >= 32)),
+                        tiene_password: Boolean(lInfo.tiene_password || (String(t.password_hash || '').trim().length >= 4)),
                         licencia_vigente: typeof lInfo.licencia_vigente === 'boolean' ? lInfo.licencia_vigente : Boolean(sess.user?.licencia_activa),
                         dias_restantes: Number(lInfo.dias_restantes || 0),
                         licencia_vence_en: lInfo.licencia_vence_en || null,
@@ -1581,7 +1581,10 @@ window.CloudEngine = (() => {
                 if (!chk?.permitido) {
                     throw new Error(chk?.motivo || 'No puedes ingresar: la licencia está vencida o revocada.');
                 }
-                if (isAdm && chk?.tiene_password) {
+                if (isAdm) {
+                    if (!chk?.tiene_password) {
+                        throw new Error('Esta tienda aún no tiene contraseña. Configura una contraseña primero.');
+                    }
                     const rawP = String(b.password || '').trim();
                     if (!rawP) throw new Error('Ingresa la contraseña de la tienda para entrar.');
                     const pHash = await window.CryptoVault.sha256Hex(rawP);
